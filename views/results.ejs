@@ -1,0 +1,90 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Rekap belajar</span>
+    <h1>Nilai &amp; sertifikat</h1>
+    <p class="lede">Semua karya dan ujian yang sudah dinilai, termasuk kelas yang masa aksesnya telah berakhir.</p>
+  </div>
+  <span class="badge badge-ink"><%- icon('award', 14) %> Sertifikat otomatis</span>
+</div>
+
+<% if (!groups.length) { %>
+  <div class="empty card">
+    <%- icon('award', 30) %>
+    <h3>Belum ada nilai</h3>
+    <p>Kerjakan ujian teori atau kirim karya praktik. Hasil penilaian akan muncul di sini.</p>
+    <a class="btn btn-primary" href="/dashboard">Ke dashboard</a>
+  </div>
+<% } else { %>
+  <div class="results-stack">
+    <% groups.forEach((group) => { %>
+      <section class="card results-class">
+        <header class="results-head">
+          <div>
+            <span class="eyebrow"><%= group.state.active ? 'Kelas aktif' : 'Masa akses berakhir' %></span>
+            <h2><%= group.nama_kelas %></h2>
+            <p class="muted small">
+              <%= group.rows.length %> pengumpulan ·
+              rata-rata <%= group.certificate.avg != null ? group.certificate.avg : '—' %>
+              <% if (!group.state.active) { %> · berakhir <%= fmtDate(group.end_date) %><% } %>
+            </p>
+          </div>
+          <div class="results-head-side">
+            <span class="badge <%= group.state.active ? 'badge-green' : 'badge-red' %>"><%= group.state.active ? 'Aktif' : 'Kedaluwarsa' %></span>
+            <% if (group.certificate.eligible) { %>
+              <a class="btn btn-gold btn-sm" href="/sertifikat/<%= group.class_id %>"><%- icon('award', 16) %> Buka sertifikat</a>
+            <% } else { %>
+              <span class="badge badge-muted">Sertifikat: <%= group.certificate.graded %>/<%= group.certificate.total %> dinilai</span>
+            <% } %>
+          </div>
+        </header>
+
+        <div class="table-wrap">
+          <table class="data">
+            <thead>
+              <tr>
+                <th>Ujian</th>
+                <th>Jenis</th>
+                <th>Dikirim</th>
+                <th>Status</th>
+                <th class="ta-right">Nilai</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% group.rows.forEach((row) => { %>
+                <tr>
+                  <td>
+                    <strong><%= row.assessment_judul %></strong>
+                    <span class="cell-sub"><%= row.lesson_judul %></span>
+                  </td>
+                  <td><span class="badge <%= row.assessment_tipe === 'theory' ? 'badge-ink' : 'badge-gold' %>"><%= row.assessment_tipe === 'theory' ? 'Teori' : 'Praktik' %></span></td>
+                  <td class="nowrap"><%= fmtDate(row.submitted_at) %></td>
+                  <td>
+                    <% if (row.status === 'dinilai') { %>
+                      <span class="badge badge-green">Dinilai</span>
+                    <% } else { %>
+                      <span class="badge badge-gold">Menunggu</span>
+                    <% } %>
+                  </td>
+                  <td class="ta-right"><strong class="table-score"><%= row.status === 'dinilai' ? Math.round(row.nilai) : '—' %></strong></td>
+                  <td class="ta-right"><a class="btn btn-ghost btn-sm" href="/hasil/<%= row.id %>">Lihat</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+
+        <% if (!group.certificate.eligible) { %>
+          <p class="results-foot">
+            <%- icon('award', 16) %>
+            Sertifikat terbit bila semua ujian kelas sudah dinilai dan rata-rata minimal 70<%= group.certificate.avg != null ? ` (sekarang ${group.certificate.avg})` : '' %>.
+          </p>
+        <% } %>
+      </section>
+    <% }) %>
+  </div>
+<% } %>
+
+<%- include('partials/foot') %>

@@ -1,0 +1,13 @@
+<div class="zoom" data-zoom>
+  <div class="zoom-stage" data-zoom-stage>
+    <img src="<%= src %>" alt="<%= alt %>" draggable="false">
+  </div>
+  <div class="zoom-bar">
+    <button class="icon-btn" type="button" data-zoom-out aria-label="Perkecil"><%- icon('zoomOut', 18) %></button>
+    <button class="icon-btn" type="button" data-zoom-reset aria-label="Ukuran awal"><%- icon('reset', 18) %></button>
+    <button class="icon-btn" type="button" data-zoom-in aria-label="Perbesar"><%- icon('zoomIn', 18) %></button>
+    <span class="zoom-level" data-zoom-level>100%</span>
+    <button class="icon-btn zoom-expand" type="button" data-zoom-expand aria-label="Layar penuh"><%- icon('expand', 18) %></button>
+  </div>
+  <p class="zoom-hint">Gulir untuk zoom · seret untuk menggeser · klik dua kali untuk memperbesar</p>
+</div>

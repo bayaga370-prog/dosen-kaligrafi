@@ -1,0 +1,6 @@
+<% if (flash.ok) { %>
+  <div class="alert alert-ok" role="status"><%- icon('checkCircle', 20) %><span><%= flash.ok %></span></div>
+<% } %>
+<% if (flash.err) { %>
+  <div class="alert alert-err" role="alert"><%- icon('alert', 20) %><span><%= flash.err %></span></div>
+<% } %>

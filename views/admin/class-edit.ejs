@@ -1,0 +1,166 @@
+<%- include('../partials/head') %>
+
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/admin">Ringkasan</a> <%- icon('chevronRight', 14) %>
+  <a href="/admin/kelas">Kelas</a> <%- icon('chevronRight', 14) %>
+  <span><%= classInfo.nama_kelas %></span>
+</nav>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Kelola kelas · <%= classInfo.level %></span>
+    <h1><%= classInfo.nama_kelas %></h1>
+    <p class="lede"><%= classInfo.deskripsi || 'Belum ada deskripsi kelas.' %></p>
+  </div>
+  <div class="page-head-side">
+    <a class="btn btn-ghost" href="/admin/siswa">Atur siswa</a>
+  </div>
+</div>
+
+<div class="class-admin-grid">
+  <section class="card card-pad">
+    <div class="card-head compact">
+      <div>
+        <span class="eyebrow">Identitas</span>
+        <h2>Info kelas</h2>
+      </div>
+    </div>
+    <form method="post" action="/admin/kelas/<%= classInfo.id %>" class="form-stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="form-grid">
+        <label class="field">
+          <span class="field-label">Nama kelas</span>
+          <input type="text" name="nama_kelas" maxlength="80" value="<%= classInfo.nama_kelas %>" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Tingkat</span>
+          <select name="level">
+            <% ['Dasar', 'Menengah', 'Lanjutan', 'Khusus'].forEach((level) => { %>
+              <option value="<%= level %>" <%= classInfo.level === level ? 'selected' : '' %>><%= level %></option>
+            <% }) %>
+          </select>
+        </label>
+      </div>
+      <label class="field">
+        <span class="field-label">Deskripsi</span>
+        <textarea name="deskripsi" rows="3" maxlength="500"><%= classInfo.deskripsi %></textarea>
+      </label>
+      <div><button class="btn btn-primary" type="submit">Simpan info</button></div>
+    </form>
+  </section>
+
+  <section class="card card-pad">
+    <div class="card-head compact">
+      <div>
+        <span class="eyebrow">Materi baru</span>
+        <h2>Tambah materi</h2>
+      </div>
+      <span class="badge badge-ink">Video · PDF · teks</span>
+    </div>
+    <form method="post" action="/admin/kelas/<%= classInfo.id %>/materi" enctype="multipart/form-data" class="form-stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="form-grid">
+        <label class="field">
+          <span class="field-label">Judul materi</span>
+          <input type="text" name="judul" maxlength="120" required placeholder="Contoh: Latihan huruf sambung">
+        </label>
+        <label class="field">
+          <span class="field-label">Ringkasan</span>
+          <input type="text" name="ringkasan" maxlength="300" placeholder="Satu kalimat untuk daftar materi">
+        </label>
+      </div>
+      <label class="field">
+        <span class="field-label">Panduan teks</span>
+        <textarea name="konten_teks" rows="5" maxlength="20000" placeholder="Penjelasan kaidah, ukuran nuqthah, langkah latihan..."></textarea>
+        <span class="hint">Pisahkan paragraf dengan satu baris kosong.</span>
+      </label>
+      <div class="form-grid">
+        <label class="field">
+          <span class="field-label">URL video langsung (opsional)</span>
+          <input type="url" name="video_url" placeholder="https://...\.mp4">
+          <span class="hint">Tautan berkas MP4/WEBM, bukan halaman YouTube. Atau unggah berkas di bawah.</span>
+        </label>
+        <label class="field">
+          <span class="field-label">Unggah video</span>
+          <input type="file" name="video_file" accept="video/mp4,video/webm,video/quicktime">
+        </label>
+      </div>
+      <label class="field">
+        <span class="field-label">Unggah panduan PDF</span>
+        <input type="file" name="pdf_file" accept="application/pdf">
+      </label>
+      <div><button class="btn btn-primary" type="submit"><%- icon('plus', 16) %> Simpan materi</button></div>
+    </form>
+  </section>
+</div>
+
+<section class="card">
+  <header class="card-head">
+    <div>
+      <span class="eyebrow">Kurikulum</span>
+      <h2>Materi kelas</h2>
+    </div>
+    <span class="badge badge-ink"><%= lessons.length %> materi</span>
+  </header>
+  <% if (!lessons.length) { %>
+    <div class="empty empty-inline">
+      <%- icon('book', 28) %>
+      <h3>Belum ada materi</h3>
+      <p>Gunakan formulir tambah materi di atas.</p>
+    </div>
+  <% } else { %>
+    <ul class="admin-lesson-list">
+      <% lessons.forEach((lesson, i) => { %>
+        <li>
+          <span class="lesson-num"><%= String(i + 1).padStart(2, '0') %></span>
+          <div class="admin-lesson-main">
+            <strong><%= lesson.judul %></strong>
+            <span><%= truncate(lesson.ringkasan || lesson.konten_teks, 100) %></span>
+            <div class="admin-lesson-tags">
+              <% if (lesson.video_url) { %><span class="badge badge-ink"><%- icon('video', 12) %> Video</span><% } %>
+              <% if (lesson.pdf_url) { %><span class="badge badge-ink"><%- icon('file', 12) %> PDF</span><% } %>
+              <span class="badge badge-muted"><%= lesson.assessment_count %> ujian</span>
+              <span class="badge badge-muted"><%= lesson.comment_count %> tanya</span>
+            </div>
+          </div>
+          <a class="btn btn-soft btn-sm" href="/admin/materi/<%= lesson.id %>">Kelola</a>
+          <a class="icon-btn" href="/materi/<%= lesson.id %>" aria-label="Lihat materi"><%- icon('eye', 18) %></a>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>
+
+<section class="card">
+  <header class="card-head">
+    <div>
+      <span class="eyebrow">Peserta</span>
+      <h2>Siswa di kelas ini</h2>
+    </div>
+    <span class="badge badge-ink"><%= students.length %> siswa</span>
+  </header>
+  <% if (!students.length) { %>
+    <div class="empty empty-inline">
+      <p class="muted">Belum ada siswa di kelas ini. <a href="/admin/siswa#tambah">Tambah siswa</a>.</p>
+    </div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Nama</th><th>Mulai</th><th>Berakhir</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <% students.forEach((s) => { %>
+            <tr>
+              <td><strong><%= s.full_name %></strong><span class="cell-sub">@<%= s.username %></span></td>
+              <td class="nowrap"><%= fmtDate(s.start_date) %></td>
+              <td class="nowrap"><%= fmtDate(s.end_date) %></td>
+              <td><span class="badge <%= s.state.active ? (s.state.expiringSoon ? 'badge-gold' : 'badge-green') : 'badge-red' %>"><%= s.state.active ? 'Aktif' : 'Berakhir' %></span></td>
+              <td class="ta-right"><a class="btn btn-ghost btn-sm" href="/admin/siswa">Kelola</a></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+
+<%- include('../partials/foot') %>

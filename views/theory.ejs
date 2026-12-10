@@ -1,0 +1,86 @@
+<%- include('partials/head') %>
+
+<% const totalPoints = questions.reduce((sum, item) => sum + Number(item.poin), 0); %>
+<% const letters = ['A', 'B', 'C', 'D', 'E', 'F']; %>
+
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/dashboard">Dashboard</a> <%- icon('chevronRight', 14) %>
+  <a href="/kelas/<%= lesson.class_id %>"><%= lesson.judul %></a> <%- icon('chevronRight', 14) %>
+  <span>Ujian teori</span>
+</nav>
+
+<header class="exam-head">
+  <div>
+    <span class="eyebrow">Ujian teori · pilihan ganda &amp; essay</span>
+    <h1><%= assessment.judul %></h1>
+    <p class="lede"><%= lesson.judul %></p>
+  </div>
+  <div class="exam-head-meta">
+    <span class="badge badge-ink"><%= questions.length %> soal</span>
+    <span class="badge badge-ink"><%= totalPoints %> poin</span>
+  </div>
+</header>
+
+<% if (assessment.instruksi) { %>
+  <div class="instruction-card">
+    <span class="instruction-icon"><%- icon('clipboard', 20) %></span>
+    <div>
+      <strong>Petunjuk pengerjaan</strong>
+      <p><%= assessment.instruksi %></p>
+    </div>
+  </div>
+<% } %>
+
+<% if (errors.length) { %>
+  <div class="alert alert-err">
+    <%- icon('alert', 20) %>
+    <span><strong>Periksa jawaban Anda:</strong> <%= errors.join(' ') %></span>
+  </div>
+<% } %>
+
+<form method="post" action="/ujian/<%= assessment.id %>" class="exam-form" data-confirm="Kirim jawaban sekarang? Jawaban tidak dapat diubah setelah dikirim.">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+  <% questions.forEach((q, index) => {
+    const options = q.opsi ? JSON.parse(q.opsi) : [];
+    const saved = form[q.id] != null ? String(form[q.id]) : '';
+  %>
+    <fieldset class="question">
+      <legend class="sr-only">Soal <%= index + 1 %></legend>
+      <div class="q-head">
+        <span class="q-num"><%= String(index + 1).padStart(2, '0') %></span>
+        <span class="q-type"><%= q.tipe === 'mc' ? 'Pilihan ganda' : 'Essay' %></span>
+        <span class="q-points"><%= q.poin %> poin</span>
+      </div>
+      <p class="q-text"><%= q.pertanyaan %></p>
+
+      <% if (q.tipe === 'mc') { %>
+        <div class="options">
+          <% options.forEach((opt, i) => { %>
+            <label class="option">
+              <input type="radio" name="q_<%= q.id %>" value="<%= i %>" <%= saved === String(i) ? 'checked' : '' %> required>
+              <span class="option-letter"><%= letters[i] || i + 1 %></span>
+              <span class="option-text"><%= opt %></span>
+            </label>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <label class="field">
+          <span class="field-label">Jawaban Anda</span>
+          <textarea name="q_<%= q.id %>" rows="6" minlength="10" maxlength="5000" required placeholder="Tulis jawaban dengan kalimat Anda sendiri..."><%= saved %></textarea>
+          <span class="hint">Jawaban essay dinilai manual oleh pengajar.</span>
+        </label>
+      <% } %>
+    </fieldset>
+  <% }) %>
+
+  <div class="exam-submit">
+    <div>
+      <strong><%= totalPoints %> poin</strong>
+      <span class="muted small">Pilihan ganda dinilai otomatis. Essay dinilai pengajar.</span>
+    </div>
+    <button class="btn btn-primary btn-lg" type="submit">Kirim jawaban <%- icon('arrowRight', 18) %></button>
+  </div>
+</form>
+
+<%- include('partials/foot') %>

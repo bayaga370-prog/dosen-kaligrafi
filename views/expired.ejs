@@ -1,0 +1,27 @@
+<%- include('partials/head') %>
+
+<section class="expired-page">
+  <div class="expired-card card">
+    <span class="expired-icon"><%- icon('lock', 28) %></span>
+    <span class="eyebrow">Masa belajar berakhir</span>
+    <h1>Akses <em><%= classInfo.nama_kelas %></em> sudah ditutup.</h1>
+    <p class="lede">
+      Akses berakhir <%= fmtDate(enrollment.end_date) %>. Materi, video, dan form ujian terkunci.
+      Anda masih bisa masuk untuk melihat riwayat nilai dan mengunduh sertifikat.
+    </p>
+
+    <div class="expired-meta">
+      <div><span>Kelas</span><strong><%= classInfo.nama_kelas %></strong></div>
+      <div><span>Berakhir</span><strong><%= fmtDate(enrollment.end_date) %></strong></div>
+      <div><span>Selisih</span><strong><%= Math.abs(state.daysLeft) %> hari lalu</strong></div>
+    </div>
+
+    <div class="message-actions">
+      <a class="btn btn-primary" href="/nilai"><%- icon('award', 17) %> Lihat nilai &amp; sertifikat</a>
+      <a class="btn btn-soft" href="/dashboard">Dashboard</a>
+    </div>
+    <p class="hint">Untuk memperpanjang akses, hubungi pengajar. Pengajar dapat menambah durasi dari panel siswa.</p>
+  </div>
+</section>
+
+<%- include('partials/foot') %>

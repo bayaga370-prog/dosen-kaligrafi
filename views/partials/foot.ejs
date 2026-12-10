@@ -1,0 +1,28 @@
+    </main>
+    <footer class="page-foot">
+      <span>Qalam Studio</span>
+      <span>Kelas privat seni &amp; khat kaligrafi</span>
+    </footer>
+  </div>
+</div>
+
+<dialog class="zoom-dialog" id="zoom-dialog" aria-label="Pratinjau gambar">
+  <div class="zoom-dialog-head">
+    <strong>Detail karya</strong>
+    <button class="icon-btn" type="button" data-zoom-close aria-label="Tutup pratinjau"><%- icon('x', 20) %></button>
+  </div>
+  <div class="zoom-dialog-stage" data-zoom data-zoom-dialog-stage>
+    <img alt="Detail karya siswa" draggable="false">
+  </div>
+  <div class="zoom-bar">
+    <button class="icon-btn" type="button" data-zoom-out aria-label="Perkecil"><%- icon('zoomOut') %></button>
+    <button class="icon-btn" type="button" data-zoom-reset aria-label="Ukuran awal"><%- icon('reset') %></button>
+    <button class="icon-btn" type="button" data-zoom-in aria-label="Perbesar"><%- icon('zoomIn') %></button>
+    <span class="zoom-level" data-zoom-level>100%</span>
+    <span class="zoom-hint">Gulir untuk zoom · seret untuk menggeser</span>
+  </div>
+</dialog>
+
+<script src="/static/js/app.js" defer></script>
+</body>
+</html>

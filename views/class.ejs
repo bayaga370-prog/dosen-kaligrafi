@@ -1,0 +1,140 @@
+<%- include('partials/head') %>
+
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/dashboard">Dashboard</a> <%- icon('chevronRight', 14) %>
+  <span><%= classInfo.nama_kelas %></span>
+</nav>
+
+<section class="class-hero">
+  <img class="class-hero-img" src="/static/img/atelier.jpg" alt="">
+  <div class="class-hero-shade"></div>
+  <div class="class-hero-body">
+    <div class="class-hero-tags">
+      <span class="badge badge-paper"><%= classInfo.level %></span>
+      <% if (state.expiringSoon) { %><span class="badge badge-gold">H-<%= state.daysLeft %> masa belajar</span><% } else { %><span class="badge badge-green">Akses aktif</span><% } %>
+    </div>
+    <h1><%= classInfo.nama_kelas %></h1>
+    <p><%= classInfo.deskripsi %></p>
+    <div class="class-hero-meta">
+      <span><%- icon('calendar', 16) %> <%= fmtDate(enrollment.start_date) %> – <%= fmtDate(enrollment.end_date) %></span>
+      <span><%- icon('book', 16) %> <%= lessons.length %> materi</span>
+      <span><%- icon('clipboard', 16) %> <%= progress.graded %>/<%= progress.total %> ujian dinilai</span>
+    </div>
+  </div>
+  <div class="class-hero-mark" aria-hidden="true" lang="ar">خ</div>
+</section>
+
+<% if (state.expiringSoon) { %>
+  <div class="expiry-banner <%= state.daysLeft <= 3 ? 'is-urgent' : '' %>">
+    <span class="expiry-icon"><%- icon('clock', 22) %></span>
+    <div class="expiry-text">
+      <strong><%= state.daysLeft <= 3 ? 'Akses berakhir dalam ' + state.daysLeft + ' hari' : 'Masa belajar tinggal ' + state.daysLeft + ' hari' %></strong>
+      <span>Akses kelas berakhir <%= fmtDate(enrollment.end_date) %>. Hubungi pengajar untuk perpanjangan.</span>
+    </div>
+    <span class="expiry-count">H-<%= state.daysLeft %></span>
+  </div>
+<% } %>
+
+<div class="class-layout">
+  <section>
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Kurikulum</span>
+        <h2>Materi kelas</h2>
+      </div>
+      <span class="muted small"><%= lessons.length %> materi</span>
+    </div>
+
+    <% if (!lessons.length) { %>
+      <div class="empty card">
+        <%- icon('book', 30) %>
+        <h3>Materi segera hadir</h3>
+        <p>Pengajar belum menambahkan materi ke kelas ini.</p>
+      </div>
+    <% } else { %>
+      <ol class="lesson-list">
+        <% lessons.forEach((lesson, i) => { %>
+          <li class="lesson-row">
+            <div class="lesson-num"><%= String(i + 1).padStart(2, '0') %></div>
+            <div class="lesson-main">
+              <div class="lesson-top">
+                <h3><a href="/materi/<%= lesson.id %>"><%= lesson.judul %></a></h3>
+                <% if (lesson.video_url) { %><span class="badge badge-ink"><%- icon('video', 13) %> Video</span><% } %>
+                <% if (lesson.pdf_url) { %><span class="badge badge-ink"><%- icon('file', 13) %> PDF</span><% } %>
+              </div>
+              <% if (lesson.ringkasan) { %><p><%= lesson.ringkasan %></p><% } %>
+              <% if (lesson.assessments.length) { %>
+                <div class="lesson-assess">
+                  <% lesson.assessments.forEach((a) => {
+                    const href = a.submission_id ? '/hasil/' + a.submission_id : (a.tipe === 'theory' ? '/ujian/' : '/praktik/') + a.id;
+                    const badge = a.submission_status === 'dinilai' ? 'badge-green' : (a.submission_status === 'menunggu' ? 'badge-gold' : 'badge-muted');
+                  %>
+                    <a class="assess-chip" href="<%= href %>">
+                      <%- icon(a.tipe === 'theory' ? 'file' : 'image', 15) %>
+                      <span><%= a.tipe === 'theory' ? 'Teori' : 'Praktik' %></span>
+                      <span class="badge <%= badge %>">
+                        <%= a.submission_status === 'dinilai' ? 'Nilai ' + Math.round(a.submission_nilai) : (a.submission_status === 'menunggu' ? 'Menunggu nilai' : (a.tipe === 'theory' ? 'Kerjakan' : 'Kumpulkan')) %>
+                      </span>
+                    </a>
+                  <% }) %>
+                </div>
+              <% } %>
+            </div>
+            <a class="icon-btn lesson-open" href="/materi/<%= lesson.id %>" aria-label="Buka materi <%= lesson.judul %>"><%- icon('arrowRight', 18) %></a>
+          </li>
+        <% }) %>
+      </ol>
+    <% } %>
+  </section>
+
+  <aside class="class-side">
+    <section class="card card-pad meter-card">
+      <span class="eyebrow">Progres kelas</span>
+      <div class="meter-value"><span><%= progress.percent %></span>%</div>
+      <div class="progress"><span style="width: <%= progress.percent %>%"></span></div>
+      <p class="muted small"><%= progress.graded %> dari <%= progress.total %> ujian sudah dinilai<% if (progress.avg != null) { %> · rata-rata <b><%= progress.avg %></b><% } %>.</p>
+      <a class="text-link" href="/nilai">Lihat nilai lengkap <%- icon('arrowRight', 15) %></a>
+    </section>
+
+    <section class="card card-pad">
+      <div class="card-head compact">
+        <div>
+          <span class="eyebrow">Penilaian</span>
+          <h2>Ujian kelas</h2>
+        </div>
+      </div>
+      <% if (!assessments.length) { %>
+        <p class="muted small">Belum ada ujian di kelas ini.</p>
+      <% } else { %>
+        <ul class="assess-list">
+          <% assessments.forEach((a) => {
+            let href = (a.tipe === 'theory' ? '/ujian/' : '/praktik/') + a.id;
+            if (a.submission_id) href = '/hasil/' + a.submission_id;
+            let statusText = a.tipe === 'theory' ? 'Kerjakan' : 'Kumpulkan karya';
+            let badge = 'badge-muted';
+            if (a.submission_status === 'dinilai') { statusText = 'Nilai ' + Math.round(a.submission_nilai); badge = 'badge-green'; }
+            else if (a.submission_status === 'menunggu') { statusText = 'Menunggu nilai'; badge = 'badge-gold'; }
+          %>
+            <li>
+              <a href="<%= href %>">
+                <span class="assess-icon <%- a.tipe === 'theory' ? 'is-theory' : 'is-practice' %>"><%- icon(a.tipe === 'theory' ? 'file' : 'image', 16) %></span>
+                <span class="assess-text">
+                  <strong><%= a.judul %></strong>
+                  <span><%= a.lesson_judul %></span>
+                </span>
+                <span class="badge <%= badge %>"><%= statusText %></span>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+
+    <section class="card card-pad class-note">
+      <span class="eyebrow">Catatan kelas</span>
+      <p class="small muted">Semua materi hanya dapat dibaca. Untuk pertanyaan, gunakan kolom tanya jawab di bawah setiap materi agar konteksnya jelas.</p>
+    </section>
+  </aside>
+</div>
+
+<%- include('partials/foot') %>

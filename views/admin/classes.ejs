@@ -1,0 +1,88 @@
+<%- include('../partials/head') %>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Kurikulum</span>
+    <h1>Kelas &amp; materi</h1>
+    <p class="lede">Setiap kelas punya kurikulum sendiri. Siswa hanya melihat kelas tempat ia terdaftar.</p>
+  </div>
+</div>
+
+<% if (errors.length) { %>
+  <div class="alert alert-err"><%- icon('alert', 20) %><span><%= errors.join(' ') %></span></div>
+<% } %>
+
+<section class="card card-pad">
+  <div class="card-head compact">
+    <div>
+      <span class="eyebrow">Kelas baru</span>
+      <h2>Buat kelas privat</h2>
+    </div>
+  </div>
+  <form method="post" action="/admin/kelas" class="form-stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-grid form-grid-3">
+      <label class="field">
+        <span class="field-label">Nama kelas</span>
+        <input type="text" name="nama_kelas" maxlength="80" required value="<%= form.nama_kelas || '' %>" placeholder="Contoh: Diwani Lanjutan">
+      </label>
+      <label class="field">
+        <span class="field-label">Tingkat</span>
+        <select name="level">
+          <% ['Dasar', 'Menengah', 'Lanjutan', 'Khusus'].forEach((level) => { %>
+            <option value="<%= level %>"><%= level %></option>
+          <% }) %>
+        </select>
+      </label>
+      <div class="field field-action">
+        <span class="field-label">&nbsp;</span>
+        <button class="btn btn-primary" type="submit"><%- icon('plus', 16) %> Buat kelas</button>
+      </div>
+    </div>
+    <label class="field">
+      <span class="field-label">Deskripsi singkat</span>
+      <input type="text" name="deskripsi" maxlength="500" value="<%= form.deskripsi || '' %>" placeholder="Fokus kelas, alat, dan hasil yang diharapkan">
+    </label>
+  </form>
+</section>
+
+<section class="card">
+  <header class="card-head">
+    <div>
+      <span class="eyebrow">Daftar kelas</span>
+      <h2>Kurikulum aktif</h2>
+    </div>
+    <span class="badge badge-ink"><%= classes.length %> kelas</span>
+  </header>
+  <% if (!classes.length) { %>
+    <div class="empty empty-inline">
+      <%- icon('layers', 28) %>
+      <h3>Belum ada kelas</h3>
+      <p>Buat kelas pertama di formulir atas.</p>
+    </div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr><th>Kelas</th><th>Tingkat</th><th>Materi</th><th>Siswa</th><th></th></tr>
+        </thead>
+        <tbody>
+          <% classes.forEach((c) => { %>
+            <tr>
+              <td>
+                <strong><%= c.nama_kelas %></strong>
+                <span class="cell-sub"><%= truncate(c.deskripsi, 80) %></span>
+              </td>
+              <td><span class="badge badge-muted"><%= c.level %></span></td>
+              <td><%= c.lesson_count %></td>
+              <td><%= c.student_count %></td>
+              <td class="ta-right"><a class="btn btn-soft btn-sm" href="/admin/kelas/<%= c.id %>">Kelola</a></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+
+<%- include('../partials/foot') %>

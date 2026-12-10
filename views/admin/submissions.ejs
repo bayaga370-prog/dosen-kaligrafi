@@ -1,0 +1,80 @@
+<%- include('../partials/head') %>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Tashih</span>
+    <h1>Koreksi kiriman siswa</h1>
+    <p class="lede">Buka foto karya dan video proses di satu layar, lalu beri nilai dan catatan.</p>
+  </div>
+  <div class="page-head-side">
+    <span class="badge badge-gold"><%= pendingCount %> menunggu</span>
+    <span class="badge badge-green"><%= gradedCount %> dinilai</span>
+  </div>
+</div>
+
+<div class="filter-bar">
+  <div class="filter-group">
+    <a class="filter <%= status === '' ? 'is-active' : '' %>" href="/admin/koreksi<%= tipe ? '?tipe=' + tipe : '' %>">Semua</a>
+    <a class="filter <%= status === 'menunggu' ? 'is-active' : '' %>" href="/admin/koreksi?status=menunggu<%= tipe ? '&tipe=' + tipe : '' %>">Menunggu</a>
+    <a class="filter <%= status === 'dinilai' ? 'is-active' : '' %>" href="/admin/koreksi?status=dinilai<%= tipe ? '&tipe=' + tipe : '' %>">Dinilai</a>
+  </div>
+  <div class="filter-group">
+    <a class="filter <%= tipe === '' ? 'is-active' : '' %>" href="/admin/koreksi<%= status ? '?status=' + status : '' %>">Semua jenis</a>
+    <a class="filter <%= tipe === 'theory' ? 'is-active' : '' %>" href="/admin/koreksi?tipe=theory<%= status ? '&status=' + status : '' %>">Teori</a>
+    <a class="filter <%= tipe === 'practice' ? 'is-active' : '' %>" href="/admin/koreksi?tipe=practice<%= status ? '&status=' + status : '' %>">Praktik</a>
+  </div>
+</div>
+
+<% if (!rows.length) { %>
+  <div class="empty card">
+    <%- icon('checkCircle', 30) %>
+    <h3>Tidak ada kiriman</h3>
+    <p>Belum ada kiriman yang sesuai filter ini.</p>
+  </div>
+<% } else { %>
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data submission-table">
+        <thead>
+          <tr>
+            <th>Siswa</th>
+            <th>Ujian</th>
+            <th>Kelas / materi</th>
+            <th>Dikirim</th>
+            <th>Jenis</th>
+            <th>Status</th>
+            <th class="ta-right">Nilai</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.forEach((row) => { %>
+            <tr>
+              <td>
+                <div class="table-person">
+                  <% if (row.tipe === 'practice' && row.file_url) { %>
+                    <button class="table-thumb" type="button" data-zoom-src="<%= mediaUrl(row.file_url) %>" aria-label="Perbesar karya <%= row.student_name %>">
+                      <img src="<%= mediaUrl(row.file_url) %>" alt="" loading="lazy">
+                    </button>
+                  <% } else { %>
+                    <span class="table-person-icon"><%- icon('file', 17) %></span>
+                  <% } %>
+                  <span><strong><%= row.student_name %></strong><span class="cell-sub">@<%= row.username %></span></span>
+                </div>
+              </td>
+              <td><%= row.assessment_judul %></td>
+              <td><span class="cell-sub"><%= row.nama_kelas %></span><%= row.lesson_judul %></td>
+              <td class="nowrap"><%= fmtDateTime(row.submitted_at) %></td>
+              <td><span class="badge <%= row.tipe === 'theory' ? 'badge-ink' : 'badge-gold' %>"><%= row.tipe === 'theory' ? 'Teori' : 'Praktik' %></span></td>
+              <td><span class="badge <%= row.status === 'dinilai' ? 'badge-green' : 'badge-gold' %>"><%= row.status === 'dinilai' ? 'Dinilai' : 'Menunggu' %></span></td>
+              <td class="ta-right"><strong class="table-score"><%= row.status === 'dinilai' ? Math.round(row.nilai) : '—' %></strong></td>
+              <td class="ta-right"><a class="btn btn-soft btn-sm" href="/admin/koreksi/<%= row.id %>">Buka tashih</a></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% } %>
+
+<%- include('../partials/foot') %>

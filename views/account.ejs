@@ -1,0 +1,92 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Keamanan akun</span>
+    <h1>Pengaturan akun</h1>
+    <p class="lede">Ganti password awal dan periksa perangkat yang masih masuk.</p>
+  </div>
+</div>
+
+<div class="account-grid">
+  <section class="card card-pad profile-card">
+    <div class="profile-top">
+      <span class="avatar avatar-lg"><%= initials(user.full_name) %></span>
+      <div>
+        <h2><%= user.full_name %></h2>
+        <span class="muted small">@<%= user.username %> · <%= isAdmin ? 'Pengajar' : 'Siswa privat' %></span>
+      </div>
+    </div>
+    <dl class="profile-list">
+      <div><dt>Peran</dt><dd><%= isAdmin ? 'Admin / pengajar' : 'Siswa' %></dd></div>
+      <div><dt>Batas perangkat</dt><dd><%= maxDevices %> perangkat bersamaan</dd></div>
+      <div><dt>Status akun</dt><dd><span class="badge badge-green">Aktif</span></dd></div>
+    </dl>
+  </section>
+
+  <section class="card card-pad">
+    <div class="card-head compact">
+      <div>
+        <span class="eyebrow">Password</span>
+        <h2>Ganti password</h2>
+      </div>
+      <% if (user.must_change_password) { %><span class="badge badge-gold">Perlu diganti</span><% } %>
+    </div>
+
+    <% if (error) { %>
+      <div class="alert alert-err"><%- icon('alert', 18) %><span><%= error %></span></div>
+    <% } %>
+
+    <form method="post" action="/akun/password" class="form-stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="field">
+        <span class="field-label">Password saat ini</span>
+        <input type="password" name="old_password" autocomplete="current-password" required>
+      </label>
+      <div class="form-grid">
+        <label class="field">
+          <span class="field-label">Password baru</span>
+          <input type="password" name="new_password" autocomplete="new-password" minlength="8" required>
+          <span class="hint">Minimal 8 karakter.</span>
+        </label>
+        <label class="field">
+          <span class="field-label">Ulangi password baru</span>
+          <input type="password" name="confirm_password" autocomplete="new-password" minlength="8" required>
+        </label>
+      </div>
+      <div>
+        <button class="btn btn-primary" type="submit">Simpan password</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card card-pad">
+    <div class="card-head compact">
+      <div>
+        <span class="eyebrow">Perangkat</span>
+        <h2>Sesi aktif</h2>
+      </div>
+      <span class="badge badge-ink"><%= sessions.length %>/<%= maxDevices %></span>
+    </div>
+
+    <ul class="device-list">
+      <% sessions.forEach((s) => { %>
+        <li>
+          <span class="device-icon"><%- icon('clock', 18) %></span>
+          <div class="device-text">
+            <strong><%= s.device || 'Perangkat' %> <% if (s.current) { %><span class="badge badge-green">Perangkat ini</span><% } %></strong>
+            <span>Terakhir aktif <%= fmtDateTime(s.last_seen) %></span>
+          </div>
+        </li>
+      <% }) %>
+    </ul>
+
+    <form method="post" action="/akun/perangkat" data-confirm="Keluarkan semua perangkat lain? Anda akan tetap masuk di perangkat ini.">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn btn-soft btn-sm" type="submit" <%= sessions.length < 2 ? 'disabled' : '' %>>Keluarkan perangkat lain</button>
+    </form>
+    <p class="hint">Batasi akun agar tidak dipakai di luar peserta privat. Jika batas tercapai, pengajar dapat mengakhiri sesi lama.</p>
+  </section>
+</div>
+
+<%- include('partials/foot') %>

@@ -1,0 +1,157 @@
+<%- include('partials/head') %>
+
+<% const graded = submission.status === 'dinilai'; %>
+<% const letters = ['A', 'B', 'C', 'D', 'E', 'F']; %>
+
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/dashboard">Dashboard</a> <%- icon('chevronRight', 14) %>
+  <a href="/kelas/<%= submission.class_id %>"><%= submission.nama_kelas %></a> <%- icon('chevronRight', 14) %>
+  <span>Hasil <%= submission.assessment_tipe === 'theory' ? 'ujian teori' : 'ujian praktik' %></span>
+</nav>
+
+<header class="result-head">
+  <div>
+    <span class="eyebrow"><%= submission.nama_kelas %> · <%= submission.lesson_judul %></span>
+    <h1><%= submission.assessment_judul %></h1>
+    <p class="lede">Dikirim <%= fmtDateTime(submission.submitted_at) %><%= submission.graded_at ? ' · dinilai ' + fmtDateTime(submission.graded_at) : '' %></p>
+  </div>
+  <div class="result-score <%= graded ? 'is-graded' : 'is-waiting' %>">
+    <% if (graded) { %>
+      <span>Nilai akhir</span>
+      <strong><%= Math.round(submission.nilai) %></strong>
+      <span>dari 100</span>
+    <% } else { %>
+      <%- icon('clock', 22) %>
+      <strong>Menunggu</strong>
+      <span>penilaian pengajar</span>
+    <% } %>
+  </div>
+</header>
+
+<% if (!graded) { %>
+  <div class="alert alert-warn">
+    <%- icon('clock', 20) %>
+    <span><%= submission.assessment_tipe === 'theory' ? 'Jawaban essay Anda sedang diperiksa pengajar.' : 'Karya Anda sudah diterima. Pengajar akan menilai foto dan video proses.' %> Nilai dan catatan akan muncul di halaman ini.</span>
+  </div>
+<% } %>
+
+<% if (submission.tipe === 'practice') { %>
+  <div class="practice-result">
+    <section class="card media-review">
+      <header class="card-head compact">
+        <div>
+          <span class="eyebrow">Karya akhir</span>
+          <h2>Foto karya</h2>
+        </div>
+        <% if (submission.file_url) { %><span class="badge badge-ink"><%- icon('zoomIn', 13) %> Dapat diperbesar</span><% } %>
+      </header>
+      <% if (submission.file_url) { %>
+        <%- include('partials/zoom', { src: mediaUrl(submission.file_url), alt: 'Karya ' + submission.assessment_judul }) %>
+      <% } else { %>
+        <p class="muted">Foto tidak tersedia.</p>
+      <% } %>
+    </section>
+
+    <section class="card card-pad">
+      <header class="card-head compact">
+        <div>
+          <span class="eyebrow">Keaslian proses</span>
+          <h2>Video proses</h2>
+        </div>
+      </header>
+      <% if (submission.video_url) { %>
+        <%- include('partials/video', { src: mediaUrl(submission.video_url) }) %>
+      <% } else { %>
+        <div class="mini-empty">
+          <%- icon('video', 24) %>
+          <p>Video proses tidak dilampirkan pada karya ini.</p>
+        </div>
+      <% } %>
+      <% if (graded && submission.catatan_guru) { %>
+        <div class="teacher-note">
+          <span class="teacher-note-label"><%- icon('edit', 16) %> Catatan tashih pengajar</span>
+          <p><%= submission.catatan_guru %></p>
+        </div>
+      <% } %>
+    </section>
+  </div>
+<% } else { %>
+  <div class="theory-result">
+    <section class="score-breakdown card card-pad">
+      <div class="score-line"><span>Pilihan ganda (otomatis)</span><strong><%= submission.nilai_otomatis != null ? submission.nilai_otomatis : 0 %> poin</strong></div>
+      <div class="score-line"><span>Essay (nilai pengajar)</span><strong><%= submission.nilai_manual != null ? submission.nilai_manual : '—' %> poin</strong></div>
+      <div class="score-line is-total"><span>Nilai akhir</span><strong><%= graded ? Math.round(submission.nilai) : 'Menunggu' %><%= graded ? ' / 100' : '' %></strong></div>
+    </section>
+
+    <section class="answer-review">
+      <div class="section-head compact">
+        <div>
+          <span class="eyebrow">Lembar jawaban</span>
+          <h2>Pembahasan jawaban</h2>
+        </div>
+      </div>
+      <% questions.forEach((q, index) => {
+        const ans = answers[q.id] || {};
+        const options = q.opsi ? JSON.parse(q.opsi) : [];
+        const picked = ans.pilihan != null ? Number(ans.pilihan) : null;
+        const correct = q.tipe === 'mc' ? picked === Number(q.jawaban_benar) : null;
+      %>
+        <article class="answer-card">
+          <div class="q-head">
+            <span class="q-num"><%= String(index + 1).padStart(2, '0') %></span>
+            <span class="q-type"><%= q.tipe === 'mc' ? 'Pilihan ganda' : 'Essay' %></span>
+            <span class="q-points">
+              <% if (q.tipe === 'mc') { %>
+                <%= correct ? q.poin : 0 %>/<%= q.poin %> poin
+              <% } else { %>
+                <%= ans.skor != null ? ans.skor : '—' %>/<%= q.poin %> poin
+              <% } %>
+            </span>
+          </div>
+          <p class="q-text"><%= q.pertanyaan %></p>
+
+          <% if (q.tipe === 'mc') { %>
+            <div class="options is-review">
+              <% options.forEach((opt, i) => {
+                const isPicked = picked === i;
+                const isCorrect = Number(q.jawaban_benar) === i;
+                let cls = '';
+                if (isCorrect) cls = 'is-correct';
+                else if (isPicked) cls = 'is-wrong';
+              %>
+                <div class="option <%= cls %>">
+                  <span class="option-letter"><%= letters[i] || i + 1 %></span>
+                  <span class="option-text"><%= opt %></span>
+                  <% if (isPicked) { %><span class="option-mark">Jawaban Anda</span><% } %>
+                  <% if (isCorrect) { %><span class="option-mark is-key">Kunci</span><% } %>
+                </div>
+              <% }) %>
+            </div>
+          <% } else { %>
+            <div class="essay-answer">
+              <span class="essay-label">Jawaban Anda</span>
+              <p><%= ans.teks || 'Tidak dijawab.' %></p>
+            </div>
+            <% if (graded && ans.skor != null) { %>
+              <div class="essay-score"><%- icon('checkCircle', 16) %> Skor essay: <strong><%= ans.skor %></strong> dari <%= q.poin %></div>
+            <% } %>
+          <% } %>
+        </article>
+      <% }) %>
+
+      <% if (graded && submission.catatan_guru) { %>
+        <div class="teacher-note">
+          <span class="teacher-note-label"><%- icon('edit', 16) %> Catatan tashih pengajar</span>
+          <p><%= submission.catatan_guru %></p>
+        </div>
+      <% } %>
+    </section>
+  </div>
+<% } %>
+
+<div class="result-actions">
+  <a class="btn btn-soft" href="/kelas/<%= submission.class_id %>"><%- icon('arrowLeft', 16) %> Kembali ke kelas</a>
+  <a class="btn btn-ghost" href="/nilai">Semua nilai</a>
+</div>
+
+<%- include('partials/foot') %>

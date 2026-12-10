@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · Qalam Studio</title>
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="cert-body">
+<main class="cert-sheet">
+  <div class="cert-frame">
+    <div class="cert-corner tl"></div>
+    <div class="cert-corner tr"></div>
+    <div class="cert-corner bl"></div>
+    <div class="cert-corner br"></div>
+
+    <div class="cert-brand">
+      <%- include('partials/brand') %>
+      <span class="brand-text"><strong>Qalam</strong><span>Studio Khat</span></span>
+    </div>
+
+    <span class="cert-overline">Sertifikat kelulusan</span>
+    <span class="cert-arabic" lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ</span>
+
+    <p class="cert-given">Diberikan kepada</p>
+    <h1 class="cert-name"><%= user.full_name %></h1>
+    <p class="cert-text">
+      atas penyelesaian seluruh evaluasi kelas privat
+      <strong><%= classInfo.nama_kelas %></strong> di Qalam Studio,
+      dengan rata-rata nilai <strong><%= certificate.avg %></strong> dari 100.
+    </p>
+
+    <div class="cert-meta">
+      <div>
+        <span>Tanggal terbit</span>
+        <strong><%= fmtDate(today) %></strong>
+      </div>
+      <div>
+        <span>Nomor sertifikat</span>
+        <strong><%= certificateCode %></strong>
+      </div>
+      <div>
+        <span>Ujian diselesaikan</span>
+        <strong><%= certificate.graded %> ujian</strong>
+      </div>
+    </div>
+
+    <div class="cert-sign">
+      <div class="cert-sign-line"></div>
+      <strong><%= teacherName %></strong>
+      <span>Pengajar Qalam Studio</span>
+    </div>
+  </div>
+</main>
+
+<div class="cert-actions no-print">
+  <a class="btn btn-ghost" href="/nilai"><%- icon('arrowLeft', 16) %> Kembali</a>
+  <button class="btn btn-primary" type="button" data-print><%- icon('printer', 16) %> Cetak / simpan PDF</button>
+</div>
+
+<script src="/static/js/app.js" defer></script>
+</body>
+</html>

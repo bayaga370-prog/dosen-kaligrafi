@@ -1,0 +1,190 @@
+<%- include('partials/head') %>
+
+<%
+  const firstName = user.full_name.split(' ')[0];
+  const marks = ['ن', 'ث', 'ل', 'م'];
+  const gradedTotal = enrollments.reduce((sum, e) => sum + e.progress.graded, 0);
+  const averages = enrollments.filter((e) => e.progress.avg != null).map((e) => e.progress.avg);
+  const average = averages.length ? Math.round((averages.reduce((a, b) => a + b, 0) / averages.length) * 10) / 10 : null;
+  const expired = enrollments.filter((e) => !e.state.active);
+%>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Assalamu'alaikum</span>
+    <h1>Selamat datang, <em><%= firstName %></em>.</h1>
+    <p class="lede">Satu goresan yang tenang lebih baik dari sepuluh goresan yang tergesa.</p>
+  </div>
+  <div class="page-head-side">
+    <span class="date-chip"><%- icon('calendar', 17) %> <%= fmtDay(new Date().toISOString()) %></span>
+  </div>
+</div>
+
+<% if (user.must_change_password) { %>
+  <div class="alert alert-warn">
+    <%- icon('lock', 20) %>
+    <span>Anda masih memakai password dari pengajar. <a href="/akun">Ganti password sekarang</a> agar akun tetap aman.</span>
+  </div>
+<% } %>
+
+<% if (nearest && nearest.state.expiringSoon) { %>
+  <div class="expiry-banner <%= nearest.state.daysLeft <= 3 ? 'is-urgent' : '' %>">
+    <span class="expiry-icon"><%- icon('clock', 22) %></span>
+    <div class="expiry-text">
+      <strong><%= nearest.state.daysLeft <= 3 ? 'Masa belajar tinggal beberapa hari' : 'Masa belajar akan segera berakhir' %></strong>
+      <span>Akses <b><%= nearest.nama_kelas %></b> berakhir pada <%= fmtDate(nearest.end_date) %>. Setelah itu materi dan ujian terkunci.</span>
+    </div>
+    <span class="expiry-count">H-<%= nearest.state.daysLeft %></span>
+    <a class="btn btn-sm btn-primary" href="/kelas/<%= nearest.class_id %>">Lanjut belajar</a>
+  </div>
+<% } %>
+
+<% if (expired.length) { %>
+  <div class="alert alert-info">
+    <%- icon('lock', 20) %>
+    <span><%= expired.length %> kelas sudah berakhir. Anda masih bisa melihat <a href="/nilai">nilai dan sertifikat</a>, tetapi materi serta ujian terkunci.</span>
+  </div>
+<% } %>
+
+<div class="stat-strip">
+  <div class="stat">
+    <span class="stat-label">Kelas aktif</span>
+    <strong><%= activeClasses.length %></strong>
+    <span class="stat-note">dari <%= enrollments.length %> kelas</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Ujian selesai</span>
+    <strong><%= gradedTotal %></strong>
+    <span class="stat-note">sudah dinilai pengajar</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Rata-rata nilai</span>
+    <strong><%= average != null ? average : '—' %></strong>
+    <span class="stat-note">skala 0–100</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Sisa akses</span>
+    <strong><%= nearest ? nearest.state.daysLeft : '—' %><small><%= nearest ? ' hari' : '' %></small></strong>
+    <span class="stat-note"><%= nearest ? nearest.nama_kelas : 'tidak ada kelas aktif' %></span>
+  </div>
+</div>
+
+<div class="dash-grid">
+  <section class="dash-main">
+    <div class="section-head" id="kelas">
+      <div>
+        <span class="eyebrow">Ruang belajar</span>
+        <h2>Kelas saya</h2>
+      </div>
+      <span class="muted small section-note">Akses sesuai paket privat</span>
+    </div>
+
+    <% if (!enrollments.length) { %>
+      <div class="empty card">
+        <%- icon('book', 30) %>
+        <h3>Belum ada kelas</h3>
+        <p>Pengajar akan memasukkan Anda ke kelas privat. Hubungi pengajar untuk memulai.</p>
+      </div>
+    <% } else { %>
+      <div class="class-grid">
+        <% enrollments.forEach((e, i) => { const active = e.state.active; %>
+          <a class="class-card <%= active ? '' : 'is-locked' %>" href="<%= active ? '/kelas/' + e.class_id : '/nilai' %>">
+            <div class="class-art">
+              <img src="/static/img/atelier.jpg" alt="" loading="lazy">
+              <span class="class-mark" lang="ar" aria-hidden="true"><%= marks[i % marks.length] %></span>
+              <span class="badge badge-paper class-level"><%= e.level %></span>
+              <span class="badge <%= active ? (e.state.expiringSoon ? 'badge-gold' : 'badge-green') : 'badge-red' %> class-status">
+                <%= active ? (e.state.expiringSoon ? 'H-' + e.state.daysLeft : 'Aktif') : 'Berakhir' %>
+              </span>
+            </div>
+            <div class="class-body">
+              <h3><%= e.nama_kelas %></h3>
+              <p><%= truncate(e.deskripsi, 96) %></p>
+              <div class="progress-row">
+                <span class="progress-label"><%= e.progress.graded %>/<%= e.progress.total %> ujian dinilai</span>
+                <span class="progress-value"><%= e.progress.percent %>%</span>
+              </div>
+              <div class="progress"><span style="width: <%= e.progress.percent %>%"></span></div>
+              <div class="class-foot">
+                <span><%- icon('calendar', 15) %> <%= active ? 'sampai ' + fmtDate(e.end_date) : 'berakhir ' + fmtDate(e.end_date) %></span>
+                <span class="class-cta"><%= active ? 'Buka kelas' : 'Lihat nilai' %> <%- icon('arrowRight', 15) %></span>
+              </div>
+            </div>
+          </a>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+
+  <aside class="dash-side">
+    <section class="card card-pad">
+      <div class="card-head compact">
+        <div>
+          <span class="eyebrow">Langkah berikutnya</span>
+          <h2>Perlu dikerjakan</h2>
+        </div>
+        <% if (todo.length) { %><span class="badge badge-gold"><%= todo.length %></span><% } %>
+      </div>
+      <% if (!todo.length) { %>
+        <div class="mini-empty">
+          <%- icon('checkCircle', 24) %>
+          <p>Tidak ada ujian tertunda. Gunakan waktu untuk latihan bebas.</p>
+        </div>
+      <% } else { %>
+        <ul class="task-list">
+          <% todo.forEach((item) => { const href = (item.tipe === 'theory' ? '/ujian/' : '/praktik/') + item.id; %>
+            <li>
+              <a href="<%= href %>">
+                <span class="task-icon <%- item.tipe === 'theory' ? 'is-theory' : 'is-practice' %>"><%- icon(item.tipe === 'theory' ? 'file' : 'image', 18) %></span>
+                <span class="task-text">
+                  <strong><%= item.judul %></strong>
+                  <span><%= item.nama_kelas %> · <%= item.lesson_judul %></span>
+                </span>
+                <%- icon('chevronRight', 16) %>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+      <a class="text-link" href="/nilai">Lihat semua nilai <%- icon('arrowRight', 15) %></a>
+    </section>
+
+    <section class="card card-pad">
+      <div class="card-head compact">
+        <div>
+          <span class="eyebrow">Catatan</span>
+          <h2>Nilai terbaru</h2>
+        </div>
+      </div>
+      <% if (!recent.length) { %>
+        <p class="muted small">Belum ada nilai. Kirim karya atau kerjakan ujian untuk mulai.</p>
+      <% } else { %>
+        <ul class="grade-mini">
+          <% recent.forEach((r) => { %>
+            <li>
+              <div class="grade-mini-main">
+                <strong><%= r.assessment_judul %></strong>
+                <span><%= r.nama_kelas %> · <%= fmtDate(r.submitted_at) %></span>
+              </div>
+              <% if (r.status === 'dinilai') { %>
+                <span class="score-pill"><%= Math.round(r.nilai) %></span>
+              <% } else { %>
+                <span class="badge badge-gold">Menunggu</span>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </aside>
+</div>
+
+<% if (nearest && nearest.state.expiringSoon) { %>
+  <section class="quote-card">
+    <span class="arabic" lang="ar" dir="rtl">وَقُل رَّبِّ زِدْنِي عِلْمًا</span>
+    <p>“Dan katakanlah: Tuhanku, tambahkanlah ilmu kepadaku.”</p>
+    <span class="quote-ref">QS. Thaha: 114</span>
+  </section>
+<% } %>
+
+<%- include('partials/foot') %>

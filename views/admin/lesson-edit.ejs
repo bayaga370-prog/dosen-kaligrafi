@@ -1,0 +1,295 @@
+<%- include('../partials/head') %>
+
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/admin/kelas">Kelas</a> <%- icon('chevronRight', 14) %>
+  <a href="/admin/kelas/<%= lesson.class_id %>"><%= lesson.nama_kelas %></a> <%- icon('chevronRight', 14) %>
+  <span><%= lesson.judul %></span>
+</nav>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Kelola materi · <%= lesson.nama_kelas %></span>
+    <h1><%= lesson.judul %></h1>
+    <p class="lede"><%= lesson.ringkasan || 'Lengkapi materi, lalu tambahkan ujian bila perlu.' %></p>
+  </div>
+  <div class="page-head-side">
+    <a class="btn btn-soft" href="/materi/<%= lesson.id %>"><%- icon('eye', 16) %> Lihat materi</a>
+  </div>
+</div>
+
+<div class="lesson-admin-grid">
+  <section class="card card-pad">
+    <div class="card-head compact">
+      <div>
+        <span class="eyebrow">Isi materi</span>
+        <h2>Sunting konten</h2>
+      </div>
+    </div>
+    <form method="post" action="/admin/materi/<%= lesson.id %>" enctype="multipart/form-data" class="form-stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="form-grid">
+        <label class="field">
+          <span class="field-label">Judul</span>
+          <input type="text" name="judul" maxlength="120" value="<%= lesson.judul %>" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Ringkasan</span>
+          <input type="text" name="ringkasan" maxlength="300" value="<%= lesson.ringkasan %>">
+        </label>
+      </div>
+      <label class="field">
+        <span class="field-label">Panduan teks</span>
+        <textarea name="konten_teks" rows="12" maxlength="20000"><%= lesson.konten_teks %></textarea>
+        <span class="hint">Pisahkan paragraf dengan satu baris kosong.</span>
+      </label>
+      <div class="form-grid">
+        <label class="field">
+          <span class="field-label">URL video langsung</span>
+          <input type="text" name="video_url" value="<%= /^https?:/.test(lesson.video_url || '') ? lesson.video_url : '' %>" placeholder="https://...\.mp4">
+          <span class="hint">Tautan berkas MP4/WEBM, bukan halaman YouTube. Kosongkan untuk menghapus video.</span>
+        </label>
+        <label class="field">
+          <span class="field-label">Ganti video (opsional)</span>
+          <input type="file" name="video_file" accept="video/mp4,video/webm,video/quicktime">
+          <% if (lesson.video_url && /^\/media\//.test(lesson.video_url)) { %><span class="hint">Video lokal sudah terpasang.</span><% } %>
+        </label>
+      </div>
+      <label class="field">
+        <span class="field-label">Ganti panduan PDF (opsional)</span>
+        <input type="file" name="pdf_file" accept="application/pdf">
+        <% if (lesson.pdf_url) { %><span class="hint">PDF aktif: <a href="<%= lesson.pdf_url %>" target="_blank" rel="noopener">buka modul</a></span><% } %>
+      </label>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Simpan materi</button>
+      </div>
+    </form>
+    <form method="post" action="/admin/materi/<%= lesson.id %>/hapus" class="danger-zone" data-confirm="Hapus materi ini beserta ujian dan tanya jawabnya? Tindakan ini tidak bisa dibatalkan.">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn btn-danger btn-sm" type="submit"><%- icon('trash', 15) %> Hapus materi</button>
+    </form>
+  </section>
+
+  <aside class="card card-pad">
+    <div class="card-head compact">
+      <div>
+        <span class="eyebrow">Ringkasan</span>
+        <h2>Status materi</h2>
+      </div>
+    </div>
+    <dl class="meta-list">
+      <div><dt>Kelas</dt><dd><%= lesson.nama_kelas %></dd></div>
+      <div><dt>Urutan</dt><dd>Materi <%= lesson.urutan %></dd></div>
+      <div><dt>Video</dt><dd><%= lesson.video_url ? 'Terpasang' : 'Belum ada' %></dd></div>
+      <div><dt>PDF</dt><dd><%= lesson.pdf_url ? 'Terpasang' : 'Belum ada' %></dd></div>
+      <div><dt>Ujian</dt><dd><%= assessments.length %></dd></div>
+      <div><dt>Tanya jawab</dt><dd><a href="/materi/<%= lesson.id %>#tanya">Buka diskusi</a></dd></div>
+    </dl>
+  </aside>
+</div>
+
+<div class="section-head">
+  <div>
+    <span class="eyebrow">Evaluasi</span>
+    <h2>Ujian materi</h2>
+  </div>
+  <span class="muted small"><%= assessments.length %> ujian</span>
+</div>
+
+<% assessments.forEach((assessment) => { %>
+  <section class="card admin-assess">
+    <header class="admin-assess-head">
+      <span class="exam-icon <%- assessment.tipe === 'theory' ? 'is-theory' : 'is-practice' %>"><%- icon(assessment.tipe === 'theory' ? 'file' : 'image', 20) %></span>
+      <div class="admin-assess-title">
+        <span class="eyebrow"><%= assessment.tipe === 'theory' ? 'Ujian teori' : 'Ujian praktik' %></span>
+        <h3><%= assessment.judul %></h3>
+        <span class="muted small"><%= assessment.question_count %> soal · <%= assessment.submission_count %> kiriman · <%= assessment.pending_count %> menunggu</span>
+      </div>
+      <div class="admin-assess-actions">
+        <% if (assessment.submission_count) { %>
+          <a class="btn btn-soft btn-sm" href="/admin/koreksi?tipe=<%= assessment.tipe %>">Lihat kiriman</a>
+        <% } %>
+        <form method="post" action="/admin/penilaian/<%= assessment.id %>/hapus" data-confirm="Hapus ujian <%= assessment.judul %> beserta semua jawaban siswa?">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="icon-btn is-danger" type="submit" aria-label="Hapus ujian"><%- icon('trash', 18) %></button>
+        </form>
+      </div>
+    </header>
+
+    <div class="admin-assess-body">
+      <details class="assess-edit">
+        <summary>Ubah judul &amp; instruksi</summary>
+        <form method="post" action="/admin/penilaian/<%= assessment.id %>" class="form-stack">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="form-grid">
+            <label class="field">
+              <span class="field-label">Judul ujian</span>
+              <input type="text" name="judul" maxlength="120" value="<%= assessment.judul %>" required>
+            </label>
+            <div class="field field-action">
+              <span class="field-label">&nbsp;</span>
+              <button class="btn btn-soft btn-sm" type="submit">Simpan</button>
+            </div>
+          </div>
+          <label class="field">
+            <span class="field-label">Instruksi</span>
+            <textarea name="instruksi" rows="5" maxlength="4000"><%= assessment.instruksi %></textarea>
+          </label>
+        </form>
+      </details>
+
+      <% if (assessment.tipe === 'theory') { %>
+        <% if (!assessment.questions.length) { %>
+          <p class="muted small">Belum ada soal. Tambahkan pilihan ganda atau essay di bawah.</p>
+        <% } else { %>
+          <ol class="question-admin-list">
+            <% assessment.questions.forEach((question, qi) => {
+              const options = question.opsi ? JSON.parse(question.opsi) : [];
+            %>
+              <li>
+                <div class="question-admin-main">
+                  <span class="q-num"><%= String(qi + 1).padStart(2, '0') %></span>
+                  <div>
+                    <p><%= question.pertanyaan %></p>
+                    <div class="admin-lesson-tags">
+                      <span class="badge badge-muted"><%= question.tipe === 'mc' ? 'Pilihan ganda' : 'Essay' %></span>
+                      <span class="badge badge-muted"><%= question.poin %> poin</span>
+                    </div>
+                    <% if (question.tipe === 'mc') { %>
+                      <ol class="option-key">
+                        <% options.forEach((opt, oi) => { %>
+                          <li class="<%= oi === question.jawaban_benar ? 'is-key' : '' %>">
+                            <b><%= String.fromCharCode(65 + oi) %></b> <%= opt %>
+                            <% if (oi === question.jawaban_benar) { %><span>kunci</span><% } %>
+                          </li>
+                        <% }) %>
+                      </ol>
+                    <% } %>
+                  </div>
+                </div>
+                <form method="post" action="/admin/soal/<%= question.id %>/hapus" data-confirm="Hapus soal ini?">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button class="icon-btn is-danger" type="submit" aria-label="Hapus soal"><%- icon('trash', 16) %></button>
+                </form>
+              </li>
+            <% }) %>
+          </ol>
+        <% } %>
+
+        <div class="add-question-grid">
+          <details class="add-box">
+            <summary><%- icon('plus', 16) %> Soal pilihan ganda</summary>
+            <form method="post" action="/admin/penilaian/<%= assessment.id %>/soal" class="form-stack">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input type="hidden" name="tipe" value="mc">
+              <label class="field">
+                <span class="field-label">Pertanyaan</span>
+                <textarea name="pertanyaan" rows="3" maxlength="2000" required placeholder="Tulis pertanyaan..."></textarea>
+              </label>
+              <div class="form-grid">
+                <% [0, 1, 2, 3].forEach((i) => { %>
+                  <label class="field">
+                    <span class="field-label">Opsi <%= String.fromCharCode(65 + i) %></span>
+                    <input type="text" name="opsi_<%= i %>" maxlength="300" <%= i < 2 ? 'required' : '' %>>
+                  </label>
+                <% }) %>
+              </div>
+              <div class="form-grid">
+                <label class="field">
+                  <span class="field-label">Jawaban benar</span>
+                  <select name="jawaban_benar" required>
+                    <option value="0">A</option><option value="1">B</option>
+                    <option value="2">C</option><option value="3">D</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Poin</span>
+                  <input type="number" name="poin" min="1" max="100" value="20" required>
+                </label>
+              </div>
+              <div><button class="btn btn-primary btn-sm" type="submit">Tambah soal</button></div>
+            </form>
+          </details>
+
+          <details class="add-box">
+            <summary><%- icon('plus', 16) %> Soal essay</summary>
+            <form method="post" action="/admin/penilaian/<%= assessment.id %>/soal" class="form-stack">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input type="hidden" name="tipe" value="essay">
+              <label class="field">
+                <span class="field-label">Pertanyaan / perintah</span>
+                <textarea name="pertanyaan" rows="4" maxlength="2000" required placeholder="Contoh: Jelaskan hubungan lebar qalam dan nuqthah..."></textarea>
+              </label>
+              <label class="field">
+                <span class="field-label">Poin</span>
+                <input type="number" name="poin" min="1" max="100" value="40" required>
+              </label>
+              <div><button class="btn btn-primary btn-sm" type="submit">Tambah soal</button></div>
+            </form>
+          </details>
+        </div>
+      <% } else { %>
+        <p class="muted small">Ujian praktik memakai unggahan foto karya dan video proses. Tidak perlu soal. Instruksi di atas tampil di halaman pengumpulan siswa.</p>
+      <% } %>
+    </div>
+  </section>
+<% }) %>
+
+<section class="card card-pad">
+  <div class="card-head compact">
+    <div>
+      <span class="eyebrow">Ujian baru</span>
+      <h2>Tambah ujian ke materi ini</h2>
+    </div>
+  </div>
+  <form method="post" action="/admin/materi/<%= lesson.id %>/penilaian" class="form-stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-grid form-grid-3">
+      <label class="field">
+        <span class="field-label">Jenis</span>
+        <select name="tipe">
+          <option value="theory">Ujian teori (CBT)</option>
+          <option value="practice">Ujian praktik (foto &amp; video)</option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">Judul ujian</span>
+        <input type="text" name="judul" maxlength="120" required placeholder="Contoh: Ujian Teori Naskhi">
+      </label>
+      <div class="field field-action">
+        <span class="field-label">&nbsp;</span>
+        <button class="btn btn-primary" type="submit"><%- icon('plus', 16) %> Buat ujian</button>
+      </div>
+    </div>
+    <label class="field">
+      <span class="field-label">Instruksi untuk siswa</span>
+      <textarea name="instruksi" rows="4" maxlength="4000" placeholder="Waktu, ketentuan, dan hal yang dinilai..."></textarea>
+    </label>
+  </form>
+</section>
+
+<section class="card">
+  <header class="card-head">
+    <div>
+      <span class="eyebrow">Diskusi</span>
+      <h2>Tanya jawab materi</h2>
+    </div>
+    <a class="btn btn-soft btn-sm" href="/materi/<%= lesson.id %>#tanya">Buka &amp; balas</a>
+  </header>
+  <% if (!comments.length) { %>
+    <div class="empty empty-inline"><p class="muted">Belum ada pertanyaan dari siswa.</p></div>
+  <% } else { %>
+    <ul class="comment-admin-list">
+      <% comments.forEach((c) => { %>
+        <li>
+          <div>
+            <strong><%= c.full_name %> <span class="badge badge-muted">Siswa</span></strong>
+            <p><%= truncate(c.isi, 140) %></p>
+          </div>
+          <span class="badge <%= c.replies.length ? 'badge-green' : 'badge-gold' %>"><%= c.replies.length ? c.replies.length + ' balasan' : 'Belum dibalas' %></span>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>
+
+<%- include('../partials/foot') %>

@@ -1,0 +1,183 @@
+<%- include('../partials/head') %>
+
+<% const letters = ['A', 'B', 'C', 'D', 'E', 'F']; %>
+<% const totalMax = questions.reduce((sum, q) => sum + Number(q.poin), 0); %>
+<% const auto = Number(submission.nilai_otomatis || 0); %>
+
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/admin/koreksi">Koreksi</a> <%- icon('chevronRight', 14) %>
+  <span><%= submission.student_name %></span>
+</nav>
+
+<header class="review-head">
+  <div>
+    <span class="eyebrow"><%= submission.nama_kelas %> · <%= submission.lesson_judul %></span>
+    <h1><%= submission.assessment_judul %></h1>
+    <p class="lede"><%= submission.student_name %> · dikirim <%= fmtDateTime(submission.submitted_at) %></p>
+  </div>
+  <div class="review-head-side">
+    <span class="badge <%= submission.tipe === 'theory' ? 'badge-ink' : 'badge-gold' %>"><%= submission.tipe === 'theory' ? 'Ujian teori' : 'Ujian praktik' %></span>
+    <span class="badge <%= submission.status === 'dinilai' ? 'badge-green' : 'badge-gold' %>"><%= submission.status === 'dinilai' ? 'Sudah dinilai' : 'Menunggu nilai' %></span>
+  </div>
+</header>
+
+<div class="review-layout">
+  <section class="review-media">
+    <% if (submission.tipe === 'practice') { %>
+      <div class="card media-review">
+        <header class="card-head compact">
+          <div>
+            <span class="eyebrow">Foto karya</span>
+            <h2>Periksa detail goresan</h2>
+          </div>
+          <span class="badge badge-ink"><%- icon('zoomIn', 13) %> Zoom aktif</span>
+        </header>
+        <% if (submission.file_url) { %>
+          <%- include('../partials/zoom', { src: mediaUrl(submission.file_url), alt: 'Karya ' + submission.student_name }) %>
+        <% } else { %>
+          <p class="muted">Foto tidak tersedia.</p>
+        <% } %>
+      </div>
+
+      <% if (submission.video_url) { %>
+        <div class="card card-pad">
+          <header class="card-head compact">
+            <div>
+              <span class="eyebrow">Video proses</span>
+              <h2>Verifikasi keaslian</h2>
+            </div>
+          </header>
+          <%- include('../partials/video', { src: mediaUrl(submission.video_url) }) %>
+        </div>
+      <% } else { %>
+        <div class="alert alert-warn"><%- icon('alert', 18) %><span>Video proses tidak dilampirkan. Minta siswa mengirim ulang bila keaslian perlu dipastikan.</span></div>
+      <% } %>
+    <% } else { %>
+      <div class="card answer-sheet">
+        <header class="card-head">
+          <div>
+            <span class="eyebrow">Lembar jawaban</span>
+            <h2>Jawaban teori</h2>
+          </div>
+          <span class="badge badge-ink">Skor otomatis: <%= auto %> poin</span>
+        </header>
+
+        <% questions.forEach((question, qi) => {
+          const ans = answers[question.id] || {};
+          const options = question.opsi ? JSON.parse(question.opsi) : [];
+          const picked = ans.pilihan != null ? Number(ans.pilihan) : null;
+        %>
+          <article class="answer-card">
+            <div class="q-head">
+              <span class="q-num"><%= String(qi + 1).padStart(2, '0') %></span>
+              <span class="q-type"><%= question.tipe === 'mc' ? 'Pilihan ganda' : 'Essay' %></span>
+              <span class="q-points"><%= question.poin %> poin</span>
+            </div>
+            <p class="q-text"><%= question.pertanyaan %></p>
+
+            <% if (question.tipe === 'mc') { %>
+              <div class="options is-review is-compact">
+                <% options.forEach((opt, oi) => {
+                  const isPicked = picked === oi;
+                  const isCorrect = Number(question.jawaban_benar) === oi;
+                  let cls = '';
+                  if (isCorrect) cls = 'is-correct';
+                  else if (isPicked) cls = 'is-wrong';
+                %>
+                  <div class="option <%= cls %>">
+                    <span class="option-letter"><%= letters[oi] || oi + 1 %></span>
+                    <span class="option-text"><%= opt %></span>
+                    <% if (isPicked) { %><span class="option-mark">Dipilih</span><% } %>
+                    <% if (isCorrect) { %><span class="option-mark is-key">Kunci</span><% } %>
+                  </div>
+                <% }) %>
+              </div>
+            <% } else { %>
+              <div class="essay-answer">
+                <span class="essay-label">Jawaban siswa</span>
+                <p><%= ans.teks || 'Tidak dijawab.' %></p>
+              </div>
+            <% } %>
+          </article>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+
+  <aside class="grade-panel">
+    <section class="card card-pad grade-card">
+      <div class="grade-student">
+        <span class="avatar"><%= initials(submission.student_name) %></span>
+        <div>
+          <strong><%= submission.student_name %></strong>
+          <span>@<%= submission.username %></span>
+        </div>
+        <% if (submission.status === 'dinilai') { %>
+          <span class="score-pill"><%= Math.round(submission.nilai) %></span>
+        <% } %>
+      </div>
+
+      <% if (submission.catatan_guru) { %>
+        <div class="teacher-note is-compact">
+          <span class="teacher-note-label"><%- icon('edit', 15) %> Catatan tersimpan</span>
+          <p><%= submission.catatan_guru %></p>
+        </div>
+      <% } %>
+
+      <form method="post" action="/admin/koreksi/<%= submission.id %>" class="grade-form" data-review-form data-mode="<%= submission.tipe %>" data-auto="<%= auto %>" data-max="<%= totalMax %>">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+        <% if (submission.tipe === 'practice') { %>
+          <label class="field score-field">
+            <span class="field-label">Nilai praktik (0–100)</span>
+            <input class="js-score" type="number" name="nilai" min="0" max="100" step="1" required value="<%= submission.nilai != null ? Math.round(submission.nilai) : '' %>" placeholder="0">
+          </label>
+        <% } else { %>
+          <div class="auto-score">
+            <span>Pilihan ganda (otomatis)</span>
+            <strong><%= auto %> poin</strong>
+          </div>
+          <% const essayQuestions = questions.filter((q) => q.tipe === 'essay'); %>
+          <% if (!essayQuestions.length) { %>
+            <p class="hint">Semua soal dinilai otomatis. Anda hanya perlu menyimpan catatan bila perlu.</p>
+          <% } %>
+          <% essayQuestions.forEach((q) => {
+            const ans = answers[q.id] || {};
+            const qi = questions.findIndex((item) => item.id === q.id) + 1;
+          %>
+            <label class="field score-field">
+              <span class="field-label">Soal <%= qi %> · essay (maks. <%= q.poin %> poin)</span>
+              <input class="js-essay-score" type="number" name="skor_<%= q.id %>" min="0" max="<%= q.poin %>" step="1" value="<%= ans.skor != null ? ans.skor : '' %>" placeholder="0">
+              <span class="hint"><%= truncate(q.pertanyaan, 90) %></span>
+            </label>
+          <% }) %>
+        <% } %>
+
+        <div class="score-preview">
+          <span>Perkiraan nilai akhir</span>
+          <output data-score-preview><%= submission.nilai != null ? Math.round(submission.nilai) : '—' %></output>
+          <small>/ 100</small>
+        </div>
+
+        <label class="field">
+          <span class="field-label">Catatan tashih</span>
+          <textarea name="catatan_guru" rows="5" maxlength="3000" placeholder="Tulis koreksi yang spesifik: proporsi, tekanan, arah goresan..."><%= submission.catatan_guru || '' %></textarea>
+        </label>
+
+        <div class="rubric-chips" aria-label="Teks catatan cepat">
+          <% (submission.tipe === 'practice'
+            ? ['Proporsi huruf sudah baik', 'Perbaiki tekanan qalam', 'Mangkuk huruf terlalu dalam', 'Titik belum sejajar', 'Komposisi perlu ruang kosong', 'Goresan sudah bersih']
+            : ['Jawaban lengkap', 'Istilah perlu dipertegas', 'Tambahkan contoh', 'Hubungkan dengan nuqthah', 'Ringkas jawaban']).forEach((text) => { %>
+            <button class="rubric-chip" type="button" data-note="<%= text %>"><%= text %></button>
+          <% }) %>
+        </div>
+
+        <button class="btn btn-primary btn-block btn-lg" type="submit"><%- icon('check', 17) %> Simpan nilai &amp; catatan</button>
+      </form>
+
+      <p class="hint">Nilai dan catatan langsung terlihat oleh siswa di halaman hasil.</p>
+    </section>
+  </aside>
+</div>
+
+<%- include('../partials/foot') %>

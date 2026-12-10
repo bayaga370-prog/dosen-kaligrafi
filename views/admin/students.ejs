@@ -1,0 +1,158 @@
+<%- include('../partials/head') %>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Manajemen akses</span>
+    <h1>Siswa</h1>
+    <p class="lede">Buat akun, atur kelas, dan perpanjang masa belajar. Tidak ada pendaftaran mandiri.</p>
+  </div>
+  <div class="page-head-side">
+    <a class="btn btn-primary" href="#tambah"><%- icon('plus', 17) %> Tambah siswa</a>
+  </div>
+</div>
+
+<% if (errors.length) { %>
+  <div class="alert alert-err">
+    <%- icon('alert', 20) %>
+    <span><strong>Periksa data:</strong> <%= errors.join(' ') %></span>
+  </div>
+<% } %>
+
+<section class="card card-pad create-student" id="tambah">
+  <div class="card-head compact">
+    <div>
+      <span class="eyebrow">Akun baru</span>
+      <h2>Tambah siswa &amp; masukkan ke kelas</h2>
+    </div>
+    <span class="badge badge-ink"><%- icon('lock', 13) %> Password default</span>
+  </div>
+
+  <form method="post" action="/admin/siswa" class="form-stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-grid form-grid-3">
+      <label class="field">
+        <span class="field-label">Nama lengkap</span>
+        <input type="text" name="full_name" maxlength="80" required value="<%= form.full_name || '' %>" placeholder="Contoh: Salma Nur Aisyah">
+      </label>
+      <label class="field">
+        <span class="field-label">Username</span>
+        <input type="text" name="username" pattern="[a-z0-9._\-]{3,30}" maxlength="30" required value="<%= form.username || '' %>" placeholder="contoh: salma" autocapitalize="none" spellcheck="false">
+        <span class="hint">3–30 karakter, huruf kecil atau angka.</span>
+      </label>
+      <label class="field">
+        <span class="field-label">Password awal</span>
+        <input type="text" name="password" minlength="8" maxlength="64" placeholder="Kosongkan untuk otomatis">
+        <span class="hint">Tampil sekali setelah akun dibuat.</span>
+      </label>
+    </div>
+    <div class="form-grid">
+      <label class="field">
+        <span class="field-label">Kelas</span>
+        <select name="class_id" required>
+          <option value="">Pilih kelas</option>
+          <% classes.forEach((c) => { %>
+            <option value="<%= c.id %>"><%= c.nama_kelas %> · <%= c.level %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">Durasi akses (hari)</span>
+        <input type="number" name="duration" min="1" max="365" value="<%= form.duration || 60 %>" required>
+        <span class="hint">Default 60 hari. Tanggal berakhir dihitung otomatis.</span>
+      </label>
+    </div>
+    <div>
+      <button class="btn btn-primary" type="submit">Buat akun siswa</button>
+    </div>
+  </form>
+</section>
+
+<div class="section-head">
+  <div>
+    <span class="eyebrow">Daftar akun</span>
+    <h2>Semua siswa</h2>
+  </div>
+  <span class="muted small"><%= students.length %> akun</span>
+</div>
+
+<% if (!students.length) { %>
+  <div class="empty card">
+    <%- icon('users', 30) %>
+    <h3>Belum ada siswa</h3>
+    <p>Buat akun pertama dengan formulir di atas.</p>
+  </div>
+<% } else { %>
+  <div class="student-stack">
+    <% students.forEach((student) => { %>
+      <section class="card student-card">
+        <header class="student-head">
+          <span class="avatar"><%= initials(student.full_name) %></span>
+          <div class="student-id">
+            <h3><%= student.full_name %></h3>
+            <span>@<%= student.username %><%= student.must_change_password ? ' · password default' : '' %></span>
+          </div>
+          <div class="student-badges">
+            <span class="badge badge-ink"><%- icon('clock', 13) %> <%= student.sessionCount %>/<%= maxDevices %> perangkat</span>
+            <% if (!student.enrollments.length) { %><span class="badge badge-muted">Tanpa kelas</span><% } %>
+          </div>
+        </header>
+
+        <% if (student.enrollments.length) { %>
+          <div class="enroll-list">
+            <% student.enrollments.forEach((e) => { %>
+              <div class="enroll-row">
+                <div class="enroll-main">
+                  <strong><%= e.nama_kelas %></strong>
+                  <span class="muted small"><%= fmtDate(e.start_date) %> – <%= fmtDate(e.end_date) %> · <%= e.state.active ? e.state.daysLeft + ' hari tersisa' : 'sudah berakhir' %></span>
+                </div>
+                <span class="badge <%= e.state.active ? (e.state.expiringSoon ? 'badge-gold' : 'badge-green') : 'badge-red' %>">
+                  <%= e.state.active ? (e.state.expiringSoon ? 'H-' + e.state.daysLeft : 'Aktif') : 'Berakhir' %>
+                </span>
+                <form class="inline-form" method="post" action="/admin/enrollment/<%= e.id %>/extend">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <input type="number" name="days" min="1" max="365" value="<%= e.state.active ? 30 : 60 %>" aria-label="Jumlah hari perpanjangan" required>
+                  <button class="btn btn-soft btn-sm" type="submit"><%- icon('calendar', 15) %> <%= e.state.active ? 'Perpanjang' : 'Aktifkan lagi' %></button>
+                </form>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+
+        <footer class="student-actions">
+          <% const available = classes.filter((c) => !student.enrollments.some((e) => e.class_id === c.id)); %>
+          <% if (available.length) { %>
+            <details class="action-pop">
+              <summary><%- icon('plus', 15) %> Tambah ke kelas</summary>
+              <form method="post" action="/admin/siswa/<%= student.id %>/enroll" class="pop-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <select name="class_id" required>
+                  <% available.forEach((c) => { %><option value="<%= c.id %>"><%= c.nama_kelas %></option><% }) %>
+                </select>
+                <input type="number" name="duration" min="1" max="365" value="60" aria-label="Durasi hari" required>
+                <button class="btn btn-primary btn-sm" type="submit">Tambahkan</button>
+              </form>
+            </details>
+          <% } %>
+
+          <details class="action-pop">
+            <summary><%- icon('lock', 15) %> Atur ulang password</summary>
+            <form method="post" action="/admin/siswa/<%= student.id %>/password" class="pop-form" data-confirm="Atur ulang password <%= student.full_name %>? Semua perangkat akan dikeluarkan.">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input type="text" name="password" minlength="8" maxlength="64" placeholder="Kosongkan untuk otomatis">
+              <button class="btn btn-soft btn-sm" type="submit">Atur ulang</button>
+            </form>
+          </details>
+
+          <% if (student.sessionCount > 0) { %>
+            <form method="post" action="/admin/siswa/<%= student.id %>/sesi" data-confirm="Keluarkan semua sesi <%= student.full_name %>?">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="btn btn-ghost btn-sm" type="submit"><%- icon('logOut', 15) %> Akhiri sesi (<%= student.sessionCount %>)</button>
+            </form>
+          <% } %>
+        </footer>
+      </section>
+    <% }) %>
+  </div>
+<% } %>
+
+<%- include('../partials/foot') %>

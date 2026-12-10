@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masuk · Qalam Studio</title>
+  <meta name="theme-color" content="#16352c">
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="auth-body">
+<div class="auth">
+  <section class="auth-main">
+    <div class="auth-inner">
+      <a class="brand brand-dark" href="/">
+        <%- include('partials/brand') %>
+        <span class="brand-text"><strong>Qalam</strong><span>Studio Khat</span></span>
+      </a>
+
+      <div class="auth-intro">
+        <span class="eyebrow">Kelas privat · seni &amp; khat</span>
+        <h1>Menulis khat dengan <em>bimbingan</em>, bukan sekadar menonton.</h1>
+        <p class="lede">Materi terarah, koreksi tashih langsung dari pengajar, dan masa belajar yang jelas.</p>
+      </div>
+
+      <% if (flash.ok) { %>
+        <div class="alert alert-ok" role="status"><%- icon('checkCircle', 20) %><span><%= flash.ok %></span></div>
+      <% } %>
+      <% if (error) { %>
+        <div class="alert alert-err" role="alert"><%- icon('alert', 20) %><span><%= error %></span></div>
+      <% } %>
+
+      <form class="auth-form" method="post" action="/login" autocomplete="on">
+        <input type="hidden" name="next" value="<%= next %>">
+        <label class="field">
+          <span class="field-label">Username</span>
+          <input name="username" type="text" value="<%= username %>" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus placeholder="contoh: salma">
+        </label>
+        <label class="field">
+          <span class="field-label">Password</span>
+          <input name="password" type="password" autocomplete="current-password" required placeholder="Password dari pengajar">
+        </label>
+        <button class="btn btn-primary btn-block btn-lg" type="submit">Masuk ke ruang belajar <%- icon('arrowRight', 18) %></button>
+      </form>
+
+      <div class="auth-help">
+        <p><strong>Tidak ada pendaftaran mandiri.</strong> Akun dibuat oleh pengajar. Hubungi pengajar jika lupa password.</p>
+      </div>
+
+      <% if (typeof showDemo === 'undefined' || showDemo) { %>
+        <details class="demo-box">
+          <summary>Akun demo untuk mencoba sistem</summary>
+          <div class="demo-grid">
+            <div><span>Pengajar</span><code>admin / admin123</code></div>
+            <div><span>Siswa aktif</span><code>salma / salma123</code></div>
+            <div><span>Siswa H-7</span><code>rayhan / rayhan123</code></div>
+            <div><span>Siswa kedaluwarsa</span><code>nadia / nadia123</code></div>
+          </div>
+          <p class="hint">Hanya untuk demo. Ganti semua password dan hapus akun contoh sebelum dipakai sungguhan.</p>
+        </details>
+      <% } %>
+    </div>
+    <p class="auth-copy">© <%= new Date().getFullYear() %> Qalam Studio · Waktu Indonesia Barat</p>
+  </section>
+
+  <aside class="auth-art" aria-label="Suasana ruang kaligrafi">
+    <img src="/static/img/atelier.jpg" alt="Qalam, tinta, dan kertas kaligrafi di atas kain hijau">
+    <div class="auth-art-shade"></div>
+    <div class="auth-art-copy">
+      <span class="arabic-lg" lang="ar" dir="rtl">الخط هندسة روحانية</span>
+      <p>“Kaligrafi adalah geometri yang lahir dari jiwa.”</p>
+      <span class="auth-art-tag">Naskhi · Tsuluts · Lukis kaligrafi</span>
+    </div>
+  </aside>
+</div>
+</body>
+</html>

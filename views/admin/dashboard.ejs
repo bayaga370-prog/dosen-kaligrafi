@@ -1,0 +1,153 @@
+<%- include('../partials/head') %>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Panel pengajar</span>
+    <h1>Ringkasan studio</h1>
+    <p class="lede">Pantau akses siswa, antrean tashih, dan masa belajar yang hampir berakhir.</p>
+  </div>
+  <div class="page-head-side">
+    <a class="btn btn-primary" href="/admin/siswa#tambah"><%- icon('plus', 17) %> Tambah siswa</a>
+  </div>
+</div>
+
+<div class="stat-strip">
+  <a class="stat is-link" href="/admin/siswa">
+    <span class="stat-label">Siswa</span>
+    <strong><%= stats.students %></strong>
+    <span class="stat-note">akun privat</span>
+  </a>
+  <div class="stat">
+    <span class="stat-label">Akses aktif</span>
+    <strong><%= stats.active %></strong>
+    <span class="stat-note"><%= stats.expiring %> berakhir dalam 7 hari</span>
+  </div>
+  <a class="stat is-link <%= pending.length ? 'is-alert' : '' %>" href="/admin/koreksi">
+    <span class="stat-label">Menunggu tashih</span>
+    <strong><%= pending.length %></strong>
+    <span class="stat-note"><%= pending.length ? 'perlu dinilai' : 'antrean kosong' %></span>
+  </a>
+  <div class="stat">
+    <span class="stat-label">Kelas</span>
+    <strong><%= stats.classes %></strong>
+    <span class="stat-note"><%= stats.lessons %> materi</span>
+  </div>
+</div>
+
+<div class="admin-grid">
+  <section class="card admin-queue">
+    <header class="card-head">
+      <div>
+        <span class="eyebrow">Prioritas</span>
+        <h2>Antrean tashih</h2>
+        <p class="muted small">Kiriman siswa yang belum dinilai.</p>
+      </div>
+      <a class="btn btn-ghost btn-sm" href="/admin/koreksi">Semua</a>
+    </header>
+
+    <% if (!pending.length) { %>
+      <div class="empty empty-inline">
+        <%- icon('checkCircle', 28) %>
+        <h3>Tidak ada antrean</h3>
+        <p>Semua kiriman sudah dinilai.</p>
+      </div>
+    <% } else { %>
+      <ul class="queue-list">
+        <% pending.slice(0, 6).forEach((row) => { %>
+          <li>
+            <span class="avatar"><%= initials(row.student_name) %></span>
+            <div class="queue-text">
+              <strong><%= row.student_name %></strong>
+              <span><%= row.assessment_judul %> · <%= row.nama_kelas %></span>
+              <span class="muted small"><%= fmtDateTime(row.submitted_at) %></span>
+            </div>
+            <span class="badge <%= row.tipe === 'theory' ? 'badge-ink' : 'badge-gold' %>"><%= row.tipe === 'theory' ? 'Teori' : 'Praktik' %></span>
+            <a class="btn btn-soft btn-sm" href="/admin/koreksi/<%= row.id %>">Tashih</a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+
+  <aside class="card card-pad">
+    <div class="card-head compact">
+      <div>
+        <span class="eyebrow">Perhatian</span>
+        <h2>Berakhir minggu ini</h2>
+      </div>
+      <span class="badge badge-gold"><%= expiring.length %></span>
+    </div>
+    <% if (!expiring.length) { %>
+      <p class="muted small">Tidak ada akses yang berakhir dalam 7 hari.</p>
+    <% } else { %>
+      <ul class="expiring-list">
+        <% expiring.forEach((row) => { %>
+          <li>
+            <div>
+              <strong><%= row.full_name %></strong>
+              <span><%= row.nama_kelas %></span>
+            </div>
+            <span class="badge badge-gold"><%= fmtDate(row.end_date) %></span>
+          </li>
+        <% }) %>
+      </ul>
+      <a class="text-link" href="/admin/siswa">Kelola akses siswa <%- icon('arrowRight', 15) %></a>
+    <% } %>
+  </aside>
+</div>
+
+<section class="card">
+  <header class="card-head">
+    <div>
+      <span class="eyebrow">Terbaru</span>
+      <h2>Siswa baru</h2>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="/admin/siswa">Kelola siswa</a>
+  </header>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr><th>Nama</th><th>Username</th><th>Kelas</th><th>Berakhir</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        <% recentStudents.forEach((row) => { %>
+          <tr>
+            <td><strong><%= row.full_name %></strong></td>
+            <td>@<%= row.username %></td>
+            <td><%= row.nama_kelas || '—' %></td>
+            <td class="nowrap"><%= row.end_date ? fmtDate(row.end_date) : '—' %></td>
+            <td>
+              <% if (!row.end_date) { %>
+                <span class="badge badge-muted">Tanpa kelas</span>
+              <% } else if (row.end_date >= today) { %>
+                <span class="badge badge-green">Aktif</span>
+              <% } else { %>
+                <span class="badge badge-red">Berakhir</span>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="quick-grid">
+  <a class="quick-card" href="/admin/siswa#tambah">
+    <span><%- icon('users', 22) %></span>
+    <strong>Buat akun siswa</strong>
+    <p>Username, password awal, kelas, dan durasi.</p>
+  </a>
+  <a class="quick-card" href="/admin/kelas">
+    <span><%- icon('layers', 22) %></span>
+    <strong>Susun kelas &amp; materi</strong>
+    <p>Video, panduan PDF, dan ujian.</p>
+  </a>
+  <a class="quick-card" href="/admin/koreksi">
+    <span><%- icon('clipboard', 22) %></span>
+    <strong>Koreksi karya</strong>
+    <p>Split-screen foto dan form nilai.</p>
+  </a>
+</section>
+
+<%- include('../partials/foot') %>

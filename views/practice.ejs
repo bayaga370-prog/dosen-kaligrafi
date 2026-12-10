@@ -1,0 +1,103 @@
+<%- include('partials/head') %>
+
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/dashboard">Dashboard</a> <%- icon('chevronRight', 14) %>
+  <a href="/kelas/<%= lesson.class_id %>"><%= lesson.judul %></a> <%- icon('chevronRight', 14) %>
+  <span>Ujian praktik</span>
+</nav>
+
+<header class="exam-head">
+  <div>
+    <span class="eyebrow">Ujian praktik · foto &amp; video proses</span>
+    <h1><%= assessment.judul %></h1>
+    <p class="lede"><%= lesson.judul %></p>
+  </div>
+  <span class="badge badge-gold"><%- icon('award', 14) %> Tashih pengajar</span>
+</header>
+
+<% if (assessment.instruksi) { %>
+  <div class="instruction-card">
+    <span class="instruction-icon"><%- icon('image', 20) %></span>
+    <div>
+      <strong>Ketentuan karya</strong>
+      <p class="pre-line"><%= assessment.instruksi %></p>
+    </div>
+  </div>
+<% } %>
+
+<% if (error) { %>
+  <div class="alert alert-err"><%- icon('alert', 20) %><span><%= error %></span></div>
+<% } %>
+
+<div class="practice-layout">
+  <form method="post" action="/praktik/<%= assessment.id %>" enctype="multipart/form-data" class="card card-pad practice-form" data-confirm="Kirim karya sekarang? Karya tidak dapat diubah setelah dikirim.">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="section-head compact">
+      <div>
+        <span class="eyebrow">Unggah karya</span>
+        <h2>Foto hasil &amp; video proses</h2>
+      </div>
+      <span class="muted small">Keduanya wajib</span>
+    </div>
+
+    <div class="upload-grid" id="unggah">
+      <label class="upload-card" data-upload="image">
+        <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" required>
+        <span class="upload-empty">
+          <span class="upload-icon"><%- icon('image', 24) %></span>
+          <strong>Foto karya</strong>
+          <span>JPG, PNG, atau WEBP · maks. 15 MB</span>
+          <span class="upload-note">Ambil dari atas, tegak lurus, cahaya terang.</span>
+        </span>
+        <span class="upload-preview" hidden>
+          <img alt="Pratinjau foto karya">
+          <span class="upload-change">Ganti foto</span>
+        </span>
+      </label>
+
+      <label class="upload-card" data-upload="video">
+        <input type="file" name="video" accept="video/mp4,video/webm,video/quicktime" required>
+        <span class="upload-empty">
+          <span class="upload-icon"><%- icon('video', 24) %></span>
+          <strong>Video proses</strong>
+          <span>MP4, WEBM, atau MOV · maks. 200 MB</span>
+          <span class="upload-note">30–60 detik. Tangan, qalam, dan urutan goresan terlihat.</span>
+        </span>
+        <span class="upload-preview" hidden>
+          <video controls preload="metadata"></video>
+          <span class="upload-change">Ganti video</span>
+        </span>
+      </label>
+    </div>
+
+    <div class="practice-submit">
+      <span class="hint">Dengan mengirim, Anda menyatakan karya ini dibuat sendiri.</span>
+      <button class="btn btn-primary btn-lg" type="submit">Kirim karya <%- icon('upload', 18) %></button>
+    </div>
+  </form>
+
+  <aside class="practice-side">
+    <section class="card card-pad">
+      <span class="eyebrow">Yang dinilai</span>
+      <ul class="check-list">
+        <li><%- icon('check', 15) %> Proporsi huruf dan ukuran nuqthah</li>
+        <li><%- icon('check', 15) %> Kebersihan dan ketegasan tarikan</li>
+        <li><%- icon('check', 15) %> Komposisi di atas kertas</li>
+        <li><%- icon('check', 15) %> Keaslian proses menulis</li>
+      </ul>
+    </section>
+    <section class="card card-pad">
+      <span class="eyebrow">Setelah dikirim</span>
+      <ol class="steps-list">
+        <li><span>1</span> Pengajar membuka foto dan memperbesar detail huruf.</li>
+        <li><span>2</span> Video proses diperiksa untuk memastikan keaslian.</li>
+        <li><span>3</span> Nilai dan catatan revisi muncul di halaman hasil.</li>
+      </ol>
+    </section>
+    <section class="card card-pad muted-card">
+      <p class="small muted">Simpan berkas asli. Jika pengajar meminta revisi, Anda perlu mengirim karya baru pada kelas berikutnya.</p>
+    </section>
+  </aside>
+</div>
+
+<%- include('partials/foot') %>
