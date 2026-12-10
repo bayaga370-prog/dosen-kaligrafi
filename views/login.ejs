@@ -39,10 +39,13 @@
           <span class="field-label">Username</span>
           <input name="username" type="text" value="<%= username %>" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus placeholder="contoh: salma">
         </label>
-        <label class="field">
-          <span class="field-label">Password</span>
-          <input name="password" type="password" autocomplete="current-password" required placeholder="Password dari pengajar">
-        </label>
+        <div class="field">
+          <label class="field-label" for="login-password">Password</label>
+          <span class="password-field">
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="Password dari pengajar">
+            <%- include('partials/password-toggle') %>
+          </span>
+        </div>
         <button class="btn btn-primary btn-block btn-lg" type="submit">Masuk ke ruang belajar <%- icon('arrowRight', 18) %></button>
       </form>
 
@@ -76,5 +79,6 @@
     </div>
   </aside>
 </div>
+<script src="/static/js/app.js" defer></script>
 </body>
 </html>

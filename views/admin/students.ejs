@@ -39,11 +39,14 @@
         <input type="text" name="username" pattern="[a-z0-9._\-]{3,30}" maxlength="30" required value="<%= form.username || '' %>" placeholder="contoh: salma" autocapitalize="none" spellcheck="false">
         <span class="hint">3–30 karakter, huruf kecil atau angka.</span>
       </label>
-      <label class="field">
-        <span class="field-label">Password awal</span>
-        <input type="text" name="password" minlength="8" maxlength="64" placeholder="Kosongkan untuk otomatis">
-        <span class="hint">Tampil sekali setelah akun dibuat.</span>
-      </label>
+      <div class="field">
+        <label class="field-label" for="student-password">Password awal</label>
+        <span class="password-field">
+          <input id="student-password" type="password" name="password" minlength="8" maxlength="64" autocomplete="new-password" placeholder="Kosongkan untuk otomatis">
+          <%- include('../partials/password-toggle') %>
+        </span>
+        <span class="hint">Klik ikon mata untuk melihat. Tampil sekali setelah akun dibuat.</span>
+      </div>
     </div>
     <div class="form-grid">
       <label class="field">

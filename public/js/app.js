@@ -18,6 +18,22 @@
     });
   }
 
+  /* Tampilkan / sembunyikan password */
+  $$("[data-toggle-password]").forEach((button) => {
+    const field = button.closest(".password-field");
+    const input = field ? $("input", field) : null;
+    if (!input) return;
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      button.classList.toggle("is-visible", show);
+      button.setAttribute("aria-pressed", String(show));
+      button.setAttribute("aria-label", show ? "Sembunyikan password" : "Tampilkan password");
+      input.focus();
+    });
+  });
+
   /* Konfirmasi pengiriman form */
   $$("form[data-confirm]").forEach((form) => {
     form.addEventListener("submit", (event) => {

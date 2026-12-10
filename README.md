@@ -1,0 +1,60 @@
+# Qalam Studio
+
+LMS kelas privat seni dan khat kaligrafi Arab. Aplikasi memakai Node.js, Express, EJS, dan SQLite bawaan Node.
+
+## Menjalankan
+
+Prasyarat: Node.js 22.13 atau lebih baru. Diuji pada Node 24.22.1.
+
+```bash
+npm install
+npm start
+```
+
+Buka <http://localhost:3000>.
+
+`npm run dev` menjalankan server dengan reload otomatis.
+
+Saat pertama dijalankan, aplikasi membuat `data/qalam.db` dan folder `uploads/`. Keduanya berisi data demo. Hentikan server dengan `Ctrl+C`.
+
+## Akun demo
+
+| Akun | Password | Keterangan |
+| --- | --- | --- |
+| `admin` | `admin123` | Pengajar |
+| `salma` | `salma123` | Siswa aktif |
+| `adiba` | `adiba123` | Siswa, sisa akses 3 hari |
+| `rayhan` | `rayhan123` | Siswa, sisa akses 5 hari |
+| `nadia` | `nadia123` | Siswa kedaluwarsa |
+
+Ganti semua password demo sebelum dipakai sungguhan.
+
+## Variabel lingkungan
+
+| Variabel | Default | Keterangan |
+| --- | --- | --- |
+| `PORT` | `3000` | Port HTTP |
+| `DB_PATH` | `data/qalam.db` | Lokasi file SQLite. Bisa path absolut |
+| `MAX_DEVICES` | `2` | Batas sesi aktif per akun |
+| `SESSION_DAYS` | `7` | Umur sesi login dalam hari |
+| `COOKIE_SECURE` | `0` | Set `1` hanya jika situs memakai HTTPS |
+| `HIDE_DEMO` | `0` | Set `1` untuk menyembunyikan akun demo di halaman login |
+
+Set variabel di shell atau process manager sebelum `npm start`. Aplikasi tidak membaca file `.env`.
+
+```bash
+HIDE_DEMO=1 COOKIE_SECURE=1 npm start
+```
+
+Masa aktif siswa dihitung dari tanggal pendaftaran. Pengecekan massal berjalan tiap 00:00 WIB. Siswa melihat banner saat sisa akses 7 hari atau kurang.
+
+## Keamanan
+
+- Ganti password `admin123` dan semua akun demo. Jangan aktifkan akun demo di produksi.
+- Pakai HTTPS. Set `COOKIE_SECURE=1` setelah HTTPS aktif.
+- Set `HIDE_DEMO=1` agar daftar akun demo tidak tampil di halaman login.
+- Jangan commit `.env` atau kunci. `.gitignore` sudah menutup `.env`, database, dan folder upload.
+- File unggahan disimpan di disk lokal. Batasi akses folder `uploads/` dan cadangkan bersama `data/`.
+- Pembaca PDF bersifat view-only di antarmuka, bukan DRM. Siswa yang berhak masih dapat meminta file aslinya.
+- SQLite cocok untuk satu proses. Jangan jalankan beberapa instance dengan file database yang sama.
+- Video demo adalah placeholder. Ganti dengan video kelas yang sebenarnya.
