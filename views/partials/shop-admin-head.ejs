@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title ? title + ' · Toko Qalam Studio' : 'Panel Toko · Qalam Studio' %></title>
+  <meta name="theme-color" content="#16352c">
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="admin-shop">
+<div class="app">
+  <aside class="sidebar" id="sidebar" aria-label="Menu panel toko">
+    <a class="brand" href="/toko-admin">
+      <%- include('brand') %>
+      <span class="brand-text"><strong>Qalam</strong><span>Panel Toko</span></span>
+    </a>
+
+    <nav class="nav">
+      <span class="nav-label">Toko</span>
+      <a class="nav-link <%= active === 'shop-home' ? 'is-active' : '' %>" href="/toko-admin"><%- icon('home') %> Ringkasan toko</a>
+      <a class="nav-link <%= active === 'shop-products' ? 'is-active' : '' %>" href="/toko-admin/produk"><%- icon('tag') %> Produk</a>
+      <a class="nav-link <%= active === 'shop-orders' ? 'is-active' : '' %>" href="/toko-admin/pesanan"><%- icon('package') %> Pesanan</a>
+      <a class="nav-link <%= active === 'shop-appearance' ? 'is-active' : '' %>" href="/toko-admin/tampilan"><%- icon('edit') %> Halaman depan</a>
+      <a class="nav-link <%= active === 'shop-settings' ? 'is-active' : '' %>" href="/toko-admin/pengaturan"><%- icon('banknote') %> Pembayaran</a>
+
+      <span class="nav-label">Kelas</span>
+      <a class="nav-link" href="/admin"><%- icon('book') %> Kembali ke LMS</a>
+      <a class="nav-link" href="/toko" target="_blank" rel="noopener"><%- icon('store') %> Lihat toko publik</a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <a class="user-chip" href="/akun">
+        <span class="avatar"><%= initials(user.full_name) %></span>
+        <span class="user-chip-text">
+          <strong><%= user.full_name %></strong>
+          <span>Pengajar</span>
+        </span>
+      </a>
+      <form method="post" action="/logout" class="nav-logout">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="nav-link" type="submit"><%- icon('logOut') %> Keluar</button>
+      </form>
+    </div>
+  </aside>
+  <button class="scrim" type="button" data-close-nav aria-label="Tutup menu"></button>
+
+  <div class="shell">
+    <header class="mobile-bar">
+      <button class="icon-btn" type="button" data-toggle-nav aria-label="Buka menu"><%- icon('menu', 22) %></button>
+      <a class="mobile-brand" href="/toko-admin">Toko Qalam</a>
+      <a class="avatar avatar-sm" href="/akun" aria-label="Akun"><%= initials(user.full_name) %></a>
+    </header>
+
+    <main class="page">
+      <%- include('flash') %>

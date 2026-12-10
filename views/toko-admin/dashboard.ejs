@@ -1,0 +1,87 @@
+<%- include('../partials/shop-admin-head') %>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Panel toko</span>
+    <h1>Ringkasan toko</h1>
+    <p class="lede">Pantau pesanan masuk, pembayaran, dan stok produk.</p>
+  </div>
+  <div class="page-head-side">
+    <a class="btn btn-ghost" href="/toko" target="_blank" rel="noopener"><%- icon('store', 17) %> Lihat toko</a>
+    <a class="btn btn-primary" href="/toko-admin/produk#tambah"><%- icon('plus', 17) %> Tambah produk</a>
+  </div>
+</div>
+
+<div class="stat-strip">
+  <a class="stat is-link <%= waiting ? 'is-alert' : '' %>" href="/toko-admin/pesanan?status=menunggu_verifikasi">
+    <span class="stat-label">Perlu tindakan</span>
+    <strong><%= waiting %></strong>
+    <span class="stat-note"><%= counts.menunggu_ongkir || 0 %> tanpa ongkir · <%= counts.menunggu_verifikasi || 0 %> cek bukti</span>
+  </a>
+  <div class="stat">
+    <span class="stat-label">Pesanan baru</span>
+    <strong><%= counts.menunggu_ongkir || 0 %></strong>
+    <span class="stat-note">menunggu ongkir</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Produk aktif</span>
+    <strong><%= activeProducts %></strong>
+    <span class="stat-note">dari <%= products %> produk</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Total penjualan</span>
+    <strong class="stat-money"><%= rupiah(revenue) %></strong>
+    <span class="stat-note">pesanan diproses &amp; selesai</span>
+  </div>
+</div>
+
+<div class="dash-grid">
+  <section class="card">
+    <header class="card-head">
+      <div><span class="eyebrow">Terbaru</span><h2>Pesanan masuk</h2></div>
+      <a class="text-link" href="/toko-admin/pesanan">Semua pesanan <%- icon('arrowRight', 15) %></a>
+    </header>
+    <% if (!recent.length) { %>
+      <div class="empty empty-inline"><%- icon('package', 26) %><p>Belum ada pesanan.</p></div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Kode</th><th>Pembeli</th><th>Total</th><th>Status</th></tr></thead>
+          <tbody>
+            <% recent.forEach((order) => { const info = shopStatus(order.status); %>
+              <tr>
+                <td><a href="/toko-admin/pesanan/<%= order.id %>"><strong><%= order.kode %></strong></a></td>
+                <td><%= order.nama %></td>
+                <td class="nowrap"><%= rupiah(order.total) %></td>
+                <td><span class="badge badge-<%= info.tone %>"><%= info.label %></span></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <aside class="card card-pad">
+    <div class="card-head compact">
+      <div><span class="eyebrow">Gudang</span><h2>Stok menipis</h2></div>
+      <a class="text-link" href="/toko-admin/produk">Kelola <%- icon('arrowRight', 15) %></a>
+    </div>
+    <% if (!lowStock.length) { %>
+      <p class="muted small">Semua stok masih aman.</p>
+    <% } else { %>
+      <ul class="mini-list">
+        <% lowStock.forEach((item) => { %>
+          <li>
+            <a href="/toko-admin/produk/<%= item.id %>">
+              <span><%= item.nama %></span>
+              <span class="badge <%= item.stok_total ? 'badge-gold' : 'badge-red' %>"><%= item.stok_total ? item.stok_total + ' tersisa' : 'habis' %></span>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </aside>
+</div>
+
+<%- include('../partials/shop-admin-foot') %>

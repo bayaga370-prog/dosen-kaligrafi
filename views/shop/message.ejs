@@ -1,0 +1,14 @@
+<%- include('../partials/public-head') %>
+
+<section class="card message-page">
+  <span class="message-icon"><%- icon('alert', 28) %></span>
+  <span class="eyebrow">Qalam Studio</span>
+  <h1><%= heading %></h1>
+  <p><%= body %></p>
+  <div class="message-actions">
+    <a class="btn btn-primary" href="<%= actionHref || '/toko' %>"><%= actionLabel || 'Kembali' %></a>
+    <a class="btn btn-ghost" href="/toko">Buka toko</a>
+  </div>
+</section>
+
+<%- include('../partials/public-foot') %>

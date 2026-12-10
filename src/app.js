@@ -2,12 +2,17 @@ const path = require('node:path');
 const express = require('express');
 const multer = require('multer');
 const { loadUser } = require('./auth');
+const { loadCustomer } = require('./customer');
 const { icon } = require('./icons');
 const helpers = require('./helpers');
 const authRoutes = require('./routes/auth');
 const studentRoutes = require('./routes/student');
 const adminRoutes = require('./routes/admin');
+const shopAdminRoutes = require('./routes/shop-admin');
+const publicRoutes = require('./routes/public');
+const customerRoutes = require('./routes/customer');
 const mediaRoutes = require('./routes/media');
+const shop = require('./shop');
 
 const app = express();
 const ROOT = path.join(__dirname, '..');
@@ -27,6 +32,7 @@ app.use((_req, res, next) => {
 app.use('/static', express.static(path.join(ROOT, 'public'), { etag: true }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 app.use(loadUser);
+app.use(loadCustomer);
 
 app.use((req, res, next) => {
   res.locals.icon = icon;
@@ -37,6 +43,8 @@ app.use((req, res, next) => {
   res.locals.truncate = helpers.truncate;
   res.locals.paragraphs = helpers.paragraphs;
   res.locals.mediaUrl = helpers.mediaUrl;
+  res.locals.rupiah = shop.rupiah;
+  res.locals.shopStatus = shop.statusInfo;
   res.locals.today = helpers.todayWIB();
   res.locals.currentPath = req.path;
   res.locals.flash = {
@@ -49,22 +57,22 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get('/', (req, res) => {
-  if (!req.user) return res.redirect('/login');
-  res.redirect(req.user.role === 'admin' ? '/admin' : '/dashboard');
-});
-
+app.use('/', publicRoutes);
 app.use('/', authRoutes);
+app.use('/', customerRoutes);
+// Media dipasang sebelum route siswa: foto produk terbuka untuk pengunjung,
+// dan bukti transfer dibuka memakai kode pesanan, bukan sesi login.
+app.use('/', mediaRoutes);
 app.use('/', studentRoutes);
 app.use('/admin', adminRoutes);
-app.use('/', mediaRoutes);
+app.use('/toko-admin', shopAdminRoutes);
 
 app.use((req, res) => {
   res.status(404).render('message', {
     title: 'Tidak ditemukan',
     heading: 'Halaman tidak ditemukan',
     body: 'Alamat yang Anda buka tidak tersedia. Periksa kembali tautannya.',
-    actionHref: req.user ? (req.user.role === 'admin' ? '/admin' : '/dashboard') : '/login',
+    actionHref: req.user ? (req.user.role === 'admin' ? '/admin' : '/dashboard') : '/',
     actionLabel: req.user ? 'Kembali ke halaman utama' : 'Masuk',
   });
 });

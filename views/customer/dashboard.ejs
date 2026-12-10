@@ -1,0 +1,158 @@
+<%- include('../partials/public-head') %>
+
+<div class="page-head shop-head">
+  <div>
+    <span class="eyebrow">Akun pembeli</span>
+    <h1>Halo, <%= customer.full_name %></h1>
+    <p class="lede">Cek pesanan, atur alamat, dan lanjutkan belanja tanpa keluar dari akun.</p>
+  </div>
+  <div class="page-head-side">
+    <a class="btn btn-ghost" href="/saya/akun"><%- icon('user', 17) %> Akun saya</a>
+    <a class="btn btn-primary" href="/toko"><%- icon('store', 17) %> Belanja</a>
+    <form method="post" action="/keluar">
+      <input type="hidden" name="_t" value="<%= shopToken %>">
+      <button class="btn btn-ghost" type="submit"><%- icon('logOut', 17) %> Keluar</button>
+    </form>
+  </div>
+</div>
+
+<div class="stat-strip">
+  <a class="stat is-link" href="/saya/pesanan">
+    <span class="stat-label">Total pesanan</span>
+    <strong><%= orders.length %></strong>
+    <span class="stat-note">semua riwayat</span>
+  </a>
+  <a class="stat is-link <%= active.length ? 'is-alert' : '' %>" href="/saya/pesanan">
+    <span class="stat-label">Pesanan aktif</span>
+    <strong><%= active.length %></strong>
+    <span class="stat-note">sedang diproses</span>
+  </a>
+  <a class="stat is-link" href="/keranjang">
+    <span class="stat-label">Keranjang</span>
+    <strong><%= cart.count %></strong>
+    <span class="stat-note"><%= rupiah(cart.subtotal) %></span>
+  </a>
+  <a class="stat is-link" href="#rekomendasi">
+    <span class="stat-label">Rekomendasi</span>
+    <strong><%= recommended.length %></strong>
+    <span class="stat-note">pilihan pengajar</span>
+  </a>
+</div>
+
+<div class="cust-grid">
+  <div class="cust-main">
+    <section class="card">
+      <header class="card-head">
+        <div><span class="eyebrow">Berjalan</span><h2>Pesanan aktif</h2></div>
+        <a class="text-link" href="/saya/pesanan">Semua pesanan <%- icon('arrowRight', 15) %></a>
+      </header>
+      <% if (!active.length) { %>
+        <div class="empty empty-inline">
+          <%- icon('package', 26) %>
+          <p>Belum ada pesanan aktif.</p>
+          <a class="btn btn-soft btn-sm" href="/toko">Cari produk</a>
+        </div>
+      <% } else { %>
+        <div class="cust-orders">
+          <% active.forEach((order) => { const info = shopStatus(order.status); %>
+            <a class="cust-order" href="/pesanan/<%= order.kode %>">
+              <span class="cust-order-main">
+                <strong><%= order.kode %></strong>
+                <span class="muted small"><%= fmtDateTime(order.created_at) %> · <%= order.nama %></span>
+              </span>
+              <span class="cust-order-side">
+                <strong><%= rupiah(order.total) %></strong>
+                <span class="badge badge-<%= info.tone %>"><%= info.label %></span>
+              </span>
+            </a>
+          <% }) %>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <header class="card-head">
+        <div><span class="eyebrow">Terakhir</span><h2>Riwayat pesanan</h2></div>
+        <a class="text-link" href="/saya/pesanan">Lihat riwayat <%- icon('arrowRight', 15) %></a>
+      </header>
+      <% if (!history.length) { %>
+        <div class="empty empty-inline"><%- icon('clock', 26) %><p>Riwayat pesanan yang selesai atau batal akan tampil di sini.</p></div>
+      <% } else { %>
+        <ul class="cust-history">
+          <% history.forEach((order) => { const info = shopStatus(order.status); %>
+            <li>
+              <a href="/pesanan/<%= order.kode %>">
+                <span><strong><%= order.kode %></strong><span class="muted small"><%= fmtDate(order.created_at) %></span></span>
+                <span><%= rupiah(order.total) %> <span class="badge badge-<%= info.tone %>"><%= info.label %></span></span>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </div>
+
+  <aside class="cust-side">
+    <section class="card card-pad">
+      <div class="card-head compact">
+        <div><span class="eyebrow">Profil</span><h2>Data pengiriman</h2></div>
+        <a class="text-link" href="/saya/akun">Ubah</a>
+      </div>
+      <div class="profile-top">
+        <span class="avatar avatar-lg"><%= initials(customer.full_name) %></span>
+        <div>
+          <h3><%= customer.full_name %></h3>
+          <span class="muted small">@<%= customer.username %></span>
+        </div>
+      </div>
+      <dl class="profile-list">
+        <div><dt>WhatsApp</dt><dd><%= customer.whatsapp || 'Belum diisi' %></dd></div>
+        <div><dt>Alamat</dt><dd><%= customer.address || 'Belum diisi' %></dd></div>
+      </dl>
+    </section>
+
+    <section class="card card-pad">
+      <div class="card-head compact">
+        <div><span class="eyebrow">Keranjang</span><h2>Siap dibayar</h2></div>
+        <span class="badge badge-ink"><%= cart.count %> item</span>
+      </div>
+      <% if (!cart.rows.length) { %>
+        <p class="muted small">Keranjang kosong. Tambahkan produk dari toko.</p>
+        <a class="btn btn-soft btn-sm" href="/toko">Buka toko</a>
+      <% } else { %>
+        <ul class="cust-cart">
+          <% cart.rows.forEach((row) => { %>
+            <li>
+              <span><%= row.jumlah %>× <%= row.product.nama %><% if (row.variant) { %> · <%= row.variant.nama %><% } %></span>
+              <strong><%= rupiah(row.subtotal) %></strong>
+            </li>
+          <% }) %>
+        </ul>
+        <div class="sum-row sum-total"><span>Subtotal</span><strong><%= rupiah(cart.subtotal) %></strong></div>
+        <a class="btn btn-primary btn-block" href="/keranjang">Kelola keranjang</a>
+        <a class="btn btn-ghost btn-block" href="/checkout">Lanjut checkout</a>
+      <% } %>
+    </section>
+  </aside>
+</div>
+
+<section class="site-section" id="rekomendasi">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Untuk Anda</span>
+      <h2>Rekomendasi dari pengajar</h2>
+    </div>
+    <a class="text-link" href="/toko">Lihat semua produk <%- icon('arrowRight', 15) %></a>
+  </div>
+  <% if (!recommended.length) { %>
+    <div class="empty card"><%- icon('sparkle', 30) %><h3>Belum ada rekomendasi</h3><p>Pengajar dapat menandai produk sebagai rekomendasi di panel toko.</p></div>
+  <% } else { %>
+    <div class="product-grid">
+      <% recommended.forEach((product) => { %>
+        <%- include('../partials/product-card', { product }) %>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<%- include('../partials/public-foot') %>

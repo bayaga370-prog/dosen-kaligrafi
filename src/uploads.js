@@ -56,6 +56,8 @@ module.exports = {
   imageUpload: uploader(['image'], 8),
   practiceUpload: uploader(['image', 'video'], 200),
   lessonUpload: uploader(['video', 'pdf', 'image'], 200),
+  productUpload: uploader(['image', 'video'], 120),
+  proofUpload: uploader(['image', 'pdf'], 8),
   mediaUrl,
   removeFiles,
 };

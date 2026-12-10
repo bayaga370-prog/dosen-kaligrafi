@@ -1,0 +1,30 @@
+<%- include('../partials/public-head') %>
+
+<div class="narrow-page">
+  <div class="page-head">
+    <div>
+      <span class="eyebrow">Lacak</span>
+      <h1>Cek pesanan</h1>
+      <p class="lede">Masukkan kode pesanan dan nomor WhatsApp yang dipakai saat checkout.</p>
+    </div>
+  </div>
+
+  <% if (error) { %>
+    <div class="alert alert-err" role="alert"><%- icon('alert', 20) %><span><%= error %></span></div>
+  <% } %>
+
+  <form class="card card-pad form-stack" method="post" action="/lacak">
+    <input type="hidden" name="_t" value="<%= shopToken %>">
+    <label class="field">
+      <span class="field-label">Kode pesanan</span>
+      <input type="text" name="kode" value="<%= kode %>" required placeholder="QL-XXXXXX" autocapitalize="characters">
+    </label>
+    <label class="field">
+      <span class="field-label">Nomor WhatsApp</span>
+      <input type="text" name="whatsapp" required placeholder="08xxxxxxxxxx">
+    </label>
+    <button class="btn btn-primary" type="submit">Cek pesanan</button>
+  </form>
+</div>
+
+<%- include('../partials/public-foot') %>

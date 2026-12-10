@@ -1,0 +1,83 @@
+<%- include('../partials/public-head') %>
+
+<div class="page-head shop-head">
+  <div>
+    <span class="eyebrow">Checkout</span>
+    <h1>Data penerima</h1>
+    <p class="lede">Isi data pengiriman. Pengajar akan menghitung ongkir, lalu Anda membayar dan mengunggah bukti transfer.</p>
+  </div>
+  <a class="btn btn-ghost" href="/keranjang">Kembali ke keranjang</a>
+</div>
+
+<% if (error) { %>
+  <div class="alert alert-err" role="alert"><%- icon('alert', 20) %><span><%= error %></span></div>
+<% } %>
+
+<div class="checkout-layout">
+  <form class="card card-pad form-stack" method="post" action="/checkout">
+    <input type="hidden" name="_t" value="<%= shopToken %>">
+    <div class="form-grid">
+      <label class="field">
+        <span class="field-label">Nama penerima</span>
+        <input type="text" name="nama" value="<%= form.nama || '' %>" required maxlength="80" placeholder="Nama lengkap">
+      </label>
+      <label class="field">
+        <span class="field-label">Nomor WhatsApp</span>
+        <input type="text" name="whatsapp" value="<%= form.whatsapp || '' %>" required maxlength="20" placeholder="08xxxxxxxxxx">
+      </label>
+    </div>
+    <label class="field">
+      <span class="field-label">Email (opsional)</span>
+      <input type="text" name="email" value="<%= form.email || '' %>" maxlength="120" placeholder="nama@email.com">
+    </label>
+
+    <div class="field">
+      <span class="field-label">Cara menerima</span>
+      <div class="choice-row">
+        <label class="choice">
+          <input type="radio" name="metode" value="kirim" <%= (form.metode || 'kirim') === 'kirim' ? 'checked' : '' %> data-metode>
+          <span>Dikirim ke alamat</span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="metode" value="ambil" <%= form.metode === 'ambil' ? 'checked' : '' %> data-metode>
+          <span>Ambil di studio</span>
+        </label>
+      </div>
+    </div>
+
+    <label class="field" data-alamat>
+      <span class="field-label">Alamat pengiriman</span>
+      <textarea name="alamat" rows="3" maxlength="300" placeholder="Jalan, nomor rumah, kelurahan, kota, kode pos"><%= form.alamat || '' %></textarea>
+    </label>
+
+    <label class="field">
+      <span class="field-label">Catatan untuk pengajar (opsional)</span>
+      <textarea name="catatan" rows="2" maxlength="500" placeholder="Contoh: mohon dibungkus rapi"><%= form.catatan || '' %></textarea>
+    </label>
+
+    <button class="btn btn-primary btn-lg" type="submit">Buat pesanan <%- icon('arrowRight', 18) %></button>
+    <p class="muted small"><%= settings.shipping_note || 'Ongkos kirim dihitung setelah pesanan masuk.' %></p>
+  </form>
+
+  <aside class="card card-pad checkout-summary">
+    <span class="eyebrow">Pesanan Anda</span>
+    <ul class="checkout-items">
+      <% cart.rows.forEach((row) => { %>
+        <li>
+          <span><%= row.jumlah %>× <%= row.product.nama %><% if (row.variant) { %> · <%= row.variant.nama %><% } %></span>
+          <strong><%= rupiah(row.subtotal) %></strong>
+        </li>
+      <% }) %>
+    </ul>
+    <div class="sum-row"><span>Subtotal</span><strong><%= rupiah(cart.subtotal) %></strong></div>
+    <div class="sum-row"><span>Ongkir</span><span class="muted">Dihitung pengajar</span></div>
+    <div class="sum-row sum-total"><span>Total sementara</span><strong><%= rupiah(cart.subtotal) %></strong></div>
+    <div class="pay-note">
+      <strong><%= settings.bank_name || 'Transfer bank' %></strong>
+      <span><%= settings.bank_account || '' %> · <%= settings.bank_holder || '' %></span>
+      <p><%= settings.pay_note || '' %></p>
+    </div>
+  </aside>
+</div>
+
+<%- include('../partials/public-foot', { settings }) %>

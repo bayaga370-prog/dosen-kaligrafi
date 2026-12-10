@@ -1,0 +1,149 @@
+<%- include('../partials/public-head') %>
+<%
+  const info = shopStatus(order.status);
+  const steps = [
+    { key: 'menunggu_ongkir', label: 'Pesanan masuk' },
+    { key: 'menunggu_bayar', label: 'Menunggu pembayaran' },
+    { key: 'menunggu_verifikasi', label: 'Verifikasi bukti' },
+    { key: 'diproses', label: 'Diproses' },
+    { key: 'dikirim', label: 'Dikirim' },
+    { key: 'selesai', label: 'Selesai' },
+  ];
+  const stepIndex = steps.findIndex((step) => step.key === order.status);
+  const waText = encodeURIComponent('Halo, saya ingin menanyakan pesanan ' + order.kode);
+  const waLink = settings.wa ? 'https://wa.me/' + String(settings.wa).replace(/\D/g, '') + '?text=' + waText : '';
+%>
+
+<div class="page-head shop-head">
+  <div>
+    <span class="eyebrow">Pesanan</span>
+    <h1><%= order.kode %></h1>
+    <p class="lede">Dibuat <%= fmtDateTime(order.created_at) %></p>
+  </div>
+  <span class="badge badge-<%= info.tone %> badge-lg"><%= info.label %></span>
+</div>
+
+<% if (error) { %>
+  <div class="alert alert-err" role="alert"><%- icon('alert', 20) %><span><%= error %></span></div>
+<% } %>
+
+<div class="order-layout">
+  <div class="order-main">
+    <% if (order.status !== 'batal' && stepIndex >= 0) { %>
+      <div class="card card-pad order-steps">
+        <% steps.forEach((step, i) => { %>
+          <div class="order-step <%= i <= stepIndex ? 'is-done' : '' %>">
+            <span class="order-dot"><%= i <= stepIndex ? '✓' : i + 1 %></span>
+            <span><%= step.label %></span>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+
+    <section class="card">
+      <header class="card-head">
+        <div><span class="eyebrow">Rincian</span><h2>Produk pesanan</h2></div>
+        <span class="muted small"><%= items.reduce((sum, item) => sum + item.jumlah, 0) %> item</span>
+      </header>
+      <div class="order-items">
+        <% items.forEach((item) => { %>
+          <div class="order-item">
+            <div>
+              <strong><%= item.nama_produk %></strong>
+              <% if (item.nama_varian) { %><span class="muted small">Varian: <%= item.nama_varian %></span><% } %>
+              <span class="muted small"><%= item.jumlah %> × <%= rupiah(item.harga) %></span>
+            </div>
+            <strong><%= rupiah(item.subtotal) %></strong>
+          </div>
+        <% }) %>
+      </div>
+      <div class="order-totals">
+        <div class="sum-row"><span>Subtotal</span><strong><%= rupiah(order.subtotal) %></strong></div>
+        <div class="sum-row">
+          <span>Ongkir</span>
+          <% if (order.ongkir) { %><strong><%= rupiah(order.ongkir) %></strong><% } else { %><span class="muted">Menunggu</span><% } %>
+        </div>
+        <div class="sum-row sum-total"><span>Total</span><strong><%= rupiah(order.total) %></strong></div>
+      </div>
+    </section>
+
+    <section class="card card-pad" id="bayar">
+      <span class="eyebrow">Pembayaran</span>
+      <h2><%= info.label %></h2>
+      <p class="muted"><%= info.note %></p>
+
+      <% if (order.status === 'menunggu_ongkir') { %>
+        <div class="pay-note">
+          <strong>Ongkir sedang dihitung</strong>
+          <p>Pengajar akan mengisi biaya kirim. Buka halaman ini lagi beberapa saat untuk melihat total dan cara membayar.</p>
+        </div>
+      <% } else if (order.status === 'menunggu_bayar') { %>
+        <div class="pay-note">
+          <strong><%= settings.bank_name || 'Transfer bank' %> · <%= settings.bank_account || '' %></strong>
+          <span>Atas nama <%= settings.bank_holder || '' %></span>
+          <p><%= settings.pay_note || '' %></p>
+          <span class="pay-amount">Total: <%= rupiah(order.total) %></span>
+        </div>
+        <form class="form-stack" method="post" action="/pesanan/<%= order.kode %>/bukti" enctype="multipart/form-data">
+          <input type="hidden" name="_t" value="<%= shopToken %>">
+          <label class="field">
+            <span class="field-label">Unggah bukti transfer (JPG, PNG, atau PDF)</span>
+            <input type="file" name="bukti" accept="image/*,application/pdf" required>
+          </label>
+          <button class="btn btn-primary" type="submit"><%- icon('upload', 17) %> Kirim bukti transfer</button>
+        </form>
+      <% } else if (order.status === 'menunggu_verifikasi') { %>
+        <div class="pay-note">
+          <strong>Bukti transfer sudah diterima</strong>
+          <p>Pengajar sedang memeriksa. Pesanan diproses setelah pembayaran diverifikasi.</p>
+          <% if (order.bukti_url) { %>
+            <a class="text-link" href="/pesanan/<%= order.kode %>/bukti" target="_blank" rel="noopener"><%- icon('eye', 15) %> Lihat bukti yang dikirim</a>
+          <% } %>
+        </div>
+      <% } else { %>
+        <div class="pay-note">
+          <strong>Pembayaran diterima</strong>
+          <p><%= info.note %></p>
+          <% if (order.bukti_url) { %>
+            <a class="text-link" href="/pesanan/<%= order.kode %>/bukti" target="_blank" rel="noopener"><%- icon('eye', 15) %> Lihat bukti transfer</a>
+          <% } %>
+        </div>
+      <% } %>
+
+      <% if (order.admin_note) { %>
+        <div class="alert alert-info"><%- icon('message', 20) %><span><%= order.admin_note %></span></div>
+      <% } %>
+
+      <% if (['menunggu_ongkir', 'menunggu_bayar'].includes(order.status)) { %>
+        <form method="post" action="/pesanan/<%= order.kode %>/batal" data-confirm="Batalkan pesanan ini?">
+          <input type="hidden" name="_t" value="<%= shopToken %>">
+          <button class="btn btn-danger btn-sm" type="submit">Batalkan pesanan</button>
+        </form>
+      <% } %>
+    </section>
+  </div>
+
+  <aside class="order-side">
+    <section class="card card-pad">
+      <span class="eyebrow">Penerima</span>
+      <h3><%= order.nama %></h3>
+      <p class="muted small"><%= order.whatsapp %><% if (order.email) { %> · <%= order.email %><% } %></p>
+      <p class="muted small">
+        <%= order.metode === 'ambil' ? 'Ambil di studio' : 'Dikirim ke alamat' %>
+        <% if (order.alamat) { %><br><%= order.alamat %><% } %>
+      </p>
+      <% if (order.catatan) { %><p class="muted small">Catatan: <%= order.catatan %></p><% } %>
+      <% if (waLink) { %>
+        <a class="btn btn-ghost btn-block" href="<%= waLink %>" target="_blank" rel="noopener"><%- icon('message', 17) %> Tanya lewat WhatsApp</a>
+      <% } %>
+    </section>
+    <section class="card card-pad">
+      <span class="eyebrow">Simpan kode</span>
+      <p class="muted small">Buka pesanan ini kapan saja dengan kode dan nomor WhatsApp di halaman lacak.</p>
+      <div class="order-code"><%= order.kode %></div>
+      <a class="text-link" href="/lacak">Lacak pesanan <%- icon('arrowRight', 15) %></a>
+    </section>
+  </aside>
+</div>
+
+<%- include('../partials/public-foot', { settings }) %>

@@ -1,0 +1,54 @@
+<%- include('../partials/shop-admin-head') %>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Toko</span>
+    <h1>Pesanan</h1>
+    <p class="lede">Isi ongkir, periksa bukti transfer, lalu ubah status pesanan.</p>
+  </div>
+</div>
+
+<div class="shop-filters">
+  <a class="filter-chip <%= !status ? 'is-active' : '' %>" href="/toko-admin/pesanan">Semua</a>
+  <% Object.entries({ menunggu_ongkir: 'Menunggu ongkir', menunggu_bayar: 'Belum bayar', menunggu_verifikasi: 'Cek bukti', diproses: 'Diproses', dikirim: 'Dikirim', selesai: 'Selesai', batal: 'Batal' }).forEach(([key, label]) => { %>
+    <a class="filter-chip <%= status === key ? 'is-active' : '' %>" href="/toko-admin/pesanan?status=<%= key %>">
+      <%= label %> <% if (counts[key]) { %><span class="chip-count"><%= counts[key] %></span><% } %>
+    </a>
+  <% }) %>
+</div>
+
+<form class="shop-filter compact" method="get" action="/toko-admin/pesanan">
+  <label class="field">
+    <span class="field-label">Cari pesanan</span>
+    <input type="text" name="q" value="<%= cari %>" placeholder="Kode, nama, atau WhatsApp">
+  </label>
+  <% if (status) { %><input type="hidden" name="status" value="<%= status %>"><% } %>
+  <button class="btn btn-primary" type="submit"><%- icon('search', 17) %> Cari</button>
+  <% if (cari) { %><a class="btn btn-ghost" href="/toko-admin/pesanan">Reset</a><% } %>
+</form>
+
+<section class="card">
+  <% if (!orders.length) { %>
+    <div class="empty empty-inline"><%- icon('package', 26) %><p>Belum ada pesanan pada filter ini.</p></div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Kode</th><th>Pembeli</th><th>Tanggal</th><th>Total</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <% orders.forEach((order) => { const info = shopStatus(order.status); %>
+            <tr>
+              <td><a href="/toko-admin/pesanan/<%= order.id %>"><strong><%= order.kode %></strong></a></td>
+              <td><strong><%= order.nama %></strong><br><span class="muted small"><%= order.whatsapp %></span></td>
+              <td class="nowrap muted small"><%= fmtDateTime(order.created_at) %></td>
+              <td class="nowrap"><%= rupiah(order.total) %></td>
+              <td><span class="badge badge-<%= info.tone %>"><%= info.label %></span></td>
+              <td class="ta-right"><a class="btn btn-sm btn-ghost" href="/toko-admin/pesanan/<%= order.id %>">Buka</a></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+
+<%- include('../partials/shop-admin-foot') %>

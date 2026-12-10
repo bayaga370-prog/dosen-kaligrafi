@@ -1,0 +1,178 @@
+<%- include('../partials/shop-admin-head') %>
+
+<nav class="breadcrumb">
+  <a href="/toko-admin/produk">Produk</a> <%- icon('chevronRight', 13) %>
+  <span><%= product.nama %></span>
+</nav>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Kelola produk</span>
+    <h1><%= product.nama %></h1>
+    <p class="lede">Harga <%= rupiah(product.harga) %> · stok total <%= product.stok_total %><%= product.variants.length ? ' dari ' + product.variants.length + ' varian' : '' %>.</p>
+  </div>
+  <div class="page-head-side">
+    <a class="btn btn-ghost" href="/toko/<%= product.slug %>" target="_blank" rel="noopener"><%- icon('eye', 17) %> Lihat di toko</a>
+  </div>
+</div>
+
+<div class="admin-grid">
+  <section class="card card-pad">
+    <div class="card-head compact">
+      <div><span class="eyebrow">Info</span><h2>Detail produk</h2></div>
+    </div>
+    <form class="form-stack" method="post" action="/toko-admin/produk/<%= product.id %>" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="field">
+        <span class="field-label">Nama produk</span>
+        <input type="text" name="nama" value="<%= product.nama %>" required maxlength="100">
+      </label>
+      <div class="form-grid">
+        <label class="field">
+          <span class="field-label">Harga (Rp)</span>
+          <input type="number" name="harga" min="0" step="500" value="<%= product.harga %>" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Stok</span>
+          <input type="number" name="stok" min="0" value="<%= product.stok %>">
+        </label>
+      </div>
+      <label class="field">
+        <span class="field-label">Kategori</span>
+        <input type="text" name="kategori" value="<%= product.kategori %>" maxlength="40" list="kategori-list">
+        <datalist id="kategori-list">
+          <% categories.forEach((item) => { %><option value="<%= item %>"></option><% }) %>
+        </datalist>
+      </label>
+      <label class="field">
+        <span class="field-label">Deskripsi</span>
+        <textarea name="deskripsi" rows="8" maxlength="5000"><%= product.deskripsi %></textarea>
+      </label>
+
+      <div class="shop-upload-row">
+        <div class="shop-upload-preview">
+          <% if (product.foto_url) { %><img src="<%= product.foto_url %>" alt="Foto <%= product.nama %>"><% } else { %><%- icon('image', 28) %><% } %>
+        </div>
+        <div class="form-stack shop-upload-fields">
+          <label class="field">
+            <span class="field-label">Ganti foto utama</span>
+            <input type="file" name="foto" accept="image/*">
+          </label>
+          <label class="field">
+            <span class="field-label">Ganti video produk</span>
+            <input type="file" name="video" accept="video/*">
+          </label>
+          <% if (product.video_url) { %>
+            <label class="check"><input type="checkbox" name="hapus_video"> Hapus video lama</label>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="check-row">
+        <label class="check"><input type="checkbox" name="is_active" <%= product.is_active ? 'checked' : '' %>> Tampilkan di toko</label>
+                  <label class="check"><input type="checkbox" name="is_featured" <%= product.is_featured ? 'checked' : '' %>> Jadikan unggulan</label>
+          <label class="check"><input type="checkbox" name="is_recommended" <%= product.is_recommended ? 'checked' : '' %>> Rekomendasi untuk pembeli</label>
+        </div>
+      <button class="btn btn-primary" type="submit"><%- icon('check', 17) %> Simpan perubahan</button>
+    </form>
+    <div class="danger-zone">
+      <form method="post" action="/toko-admin/produk/<%= product.id %>/hapus" data-confirm="Hapus produk ini? Riwayat pesanan tetap tersimpan.">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-danger btn-sm" type="submit"><%- icon('trash', 16) %> Hapus produk</button>
+      </form>
+    </div>
+  </section>
+
+  <aside class="admin-side">
+    <section class="card card-pad">
+      <div class="card-head compact">
+        <div><span class="eyebrow">Varian</span><h2>Harga &amp; stok per varian</h2></div>
+      </div>
+      <% if (!product.variants.length) { %>
+        <p class="muted small">Belum ada varian. Produk memakai harga dan stok utama.</p>
+      <% } else { %>
+        <ul class="variant-list">
+          <% product.variants.forEach((variant) => { %>
+            <li>
+              <span><strong><%= variant.nama %></strong><span class="muted small"><%= rupiah(variant.harga) %> · stok <%= variant.stok %></span></span>
+              <form method="post" action="/toko-admin/variant/<%= variant.id %>/hapus" data-confirm="Hapus varian ini?">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <button class="icon-btn" type="submit" aria-label="Hapus varian <%= variant.nama %>"><%- icon('trash', 16) %></button>
+              </form>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+      <form class="form-stack add-varian" method="post" action="/toko-admin/produk/<%= product.id %>/varian">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="form-grid">
+          <label class="field">
+            <span class="field-label">Nama varian</span>
+            <input type="text" name="nama" required maxlength="60" placeholder="Contoh: Qalam 5 mm">
+          </label>
+          <label class="field">
+            <span class="field-label">Harga</span>
+            <input type="number" name="harga" min="0" step="500" value="<%= product.harga %>">
+          </label>
+          <label class="field">
+            <span class="field-label">Stok</span>
+            <input type="number" name="stok" min="0" value="0">
+          </label>
+        </div>
+        <button class="btn btn-soft btn-sm" type="submit"><%- icon('plus', 16) %> Tambah varian</button>
+      </form>
+    </section>
+
+    <section class="card card-pad">
+      <div class="card-head compact">
+        <div><span class="eyebrow">Galeri</span><h2>Foto &amp; video</h2></div>
+      </div>
+      <% if (!media.length) { %>
+        <p class="muted small">Belum ada media tambahan.</p>
+      <% } else { %>
+        <div class="media-grid">
+          <% media.forEach((item) => { %>
+            <div class="media-item">
+              <% if (item.tipe === 'video') { %>
+                <div class="media-video"><%- icon('play', 22) %></div>
+              <% } else { %>
+                <img src="<%= item.url %>" alt="">
+              <% } %>
+              <% if (item.url === product.foto_url) { %><span class="media-main">Utama</span><% } %>
+              <div class="media-tools">
+                <form method="post" action="/toko-admin/media/<%= item.id %>/naik">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button type="submit" aria-label="Naikkan urutan" title="Naikkan">↑</button>
+                </form>
+                <form method="post" action="/toko-admin/media/<%= item.id %>/turun">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button type="submit" aria-label="Turunkan urutan" title="Turunkan">↓</button>
+                </form>
+                <% if (item.tipe === 'image' && item.url !== product.foto_url) { %>
+                  <form method="post" action="/toko-admin/media/<%= item.id %>/utama">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>">
+                    <button type="submit" aria-label="Jadikan foto utama" title="Jadikan foto utama">★</button>
+                  </form>
+                <% } %>
+                <form method="post" action="/toko-admin/media/<%= item.id %>/hapus" data-confirm="Hapus media ini?">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button type="submit" aria-label="Hapus media" title="Hapus"><%- icon('x', 14) %></button>
+                </form>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+      <form class="form-stack" method="post" action="/toko-admin/produk/<%= product.id %>/media" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label class="field">
+          <span class="field-label">Tambah hingga 4 foto/video</span>
+          <input type="file" name="media" accept="image/*,video/*" multiple>
+        </label>
+        <button class="btn btn-soft btn-sm" type="submit"><%- icon('upload', 16) %> Unggah media</button>
+      </form>
+    </section>
+  </aside>
+</div>
+
+<%- include('../partials/shop-admin-foot') %>

@@ -1,0 +1,19 @@
+<article class="pcard">
+  <a class="pcard-media" href="/toko/<%= product.slug %>">
+    <img src="<%= product.foto_url || '/static/img/atelier.jpg' %>" alt="<%= product.nama %>" loading="lazy">
+    <% if (!product.stok_total) { %>
+      <span class="badge badge-red pcard-badge">Stok habis</span>
+    <% } else if (product.variants && product.variants.length) { %>
+      <span class="badge badge-paper pcard-badge"><%= product.variants.length %> varian</span>
+    <% } %>
+  </a>
+  <div class="pcard-body">
+    <span class="pcard-cat"><%= product.kategori %></span>
+    <h3><a href="/toko/<%= product.slug %>"><%= product.nama %></a></h3>
+    <p><%= truncate(product.deskripsi, 88) %></p>
+    <div class="pcard-foot">
+      <strong><%= rupiah(product.harga) %></strong>
+      <span class="muted small"><%= product.stok_total %> tersedia</span>
+    </div>
+  </div>
+</article>

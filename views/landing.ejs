@@ -1,0 +1,114 @@
+<%- include('partials/public-head') %>
+
+<section class="hero">
+  <div class="hero-copy">
+    <span class="eyebrow"><%= settings.hero_eyebrow || 'Kelas privat · seni & khat' %></span>
+    <h1><%= settings.hero_title || 'Belajar khat dengan bimbingan, lalu miliki alat dan karyanya.' %></h1>
+    <p class="lede"><%= settings.hero_text || '' %></p>
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-lg" href="/toko">Buka toko <%- icon('arrowRight', 18) %></a>
+      <% if (user) { %>
+        <a class="btn btn-ghost btn-lg" href="<%= user.role === 'admin' ? '/admin' : '/dashboard' %>">Ruang belajar</a>
+      <% } else { %>
+        <a class="btn btn-ghost btn-lg" href="/login">Masuk ke kelas</a>
+      <% } %>
+    </div>
+    <div class="hero-stats">
+      <div><strong><%= stats.classes %></strong><span>kelas privat</span></div>
+      <div><strong><%= stats.lessons %></strong><span>materi terarah</span></div>
+      <div><strong><%= stats.products %></strong><span>produk di toko</span></div>
+    </div>
+  </div>
+  <div class="hero-art">
+    <img src="/static/img/atelier.jpg" alt="Qalam, tinta, dan kertas kaligrafi">
+    <div class="hero-art-tag">
+      <span class="arabic" lang="ar" dir="rtl">الخط هندسة روحانية</span>
+      <p><%= settings.quote || 'Kaligrafi adalah geometri yang lahir dari jiwa.' %></p>
+    </div>
+  </div>
+</section>
+
+<section class="site-section" id="tentang">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Tentang sistem</span>
+      <h2><%= settings.about_title || 'Satu ruang untuk belajar dan berkarya' %></h2>
+    </div>
+  </div>
+  <div class="about-grid">
+    <div class="about-text">
+      <% paragraphs(settings.about_text || '').forEach((item) => { %>
+        <p><%= item %></p>
+      <% }) %>
+    </div>
+    <ul class="feature-list">
+      <li><span class="feature-icon"><%- icon('layers', 20) %></span><div><strong>Materi bertahap</strong><p>Teks, modul PDF, dan video pendek untuk setiap pertemuan.</p></div></li>
+      <li><span class="feature-icon"><%- icon('clipboard', 20) %></span><div><strong>Koreksi tashih</strong><p>Karya dinilai langsung oleh pengajar, dengan catatan perbaikan.</p></div></li>
+      <li><span class="feature-icon"><%- icon('award', 20) %></span><div><strong>Sertifikat</strong><p>Terbit setelah semua ujian dinilai dengan rata-rata minimal 70.</p></div></li>
+      <li><span class="feature-icon"><%- icon('truck', 20) %></span><div><strong>Toko terhubung</strong><p>Alat tulis dan karya bisa dipesan langsung dari situs yang sama.</p></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="site-section" id="kelas">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Kelas privat</span>
+      <h2>Tiga jalur belajar</h2>
+    </div>
+    <a class="text-link" href="/login">Masuk untuk melihat materi <%- icon('arrowRight', 15) %></a>
+  </div>
+  <div class="class-strip">
+    <% classes.forEach((item) => { %>
+      <article class="class-tile">
+        <span class="badge badge-gold"><%= item.level %></span>
+        <h3><%= item.nama_kelas %></h3>
+        <p><%= truncate(item.deskripsi, 120) %></p>
+      </article>
+    <% }) %>
+  </div>
+</section>
+
+<section class="site-section" id="produk">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Toko Qalam</span>
+      <h2>Alat dan karya pilihan</h2>
+    </div>
+    <a class="text-link" href="/toko">Lihat semua produk <%- icon('arrowRight', 15) %></a>
+  </div>
+  <% if (!featured.length) { %>
+    <div class="empty card">
+      <%- icon('store', 30) %>
+      <h3>Toko belum berisi produk</h3>
+      <p>Pengajar dapat menambahkan produk dari panel toko.</p>
+    </div>
+  <% } else { %>
+    <div class="product-grid">
+      <% featured.forEach((product) => { %>
+        <%- include('partials/product-card', { product }) %>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<section class="site-cta">
+  <div>
+    <span class="eyebrow">Mulai dari sini</span>
+    <h2>Belajar atau berbelanja, keduanya terbuka.</h2>
+    <p>Akun pembeli dapat dibuat sendiri untuk menyimpan alamat dan riwayat pesanan. Akun kelas dibuat oleh pengajar.</p>
+  </div>
+  <div class="site-cta-actions">
+    <a class="btn btn-gold btn-lg" href="/toko">Belanja sekarang</a>
+    <a class="btn btn-ghost btn-lg" href="/daftar">Daftar akun pembeli</a>
+  </div>
+</section>
+
+<% if (settings.address || settings.email) { %>
+  <section class="site-contact">
+    <% if (settings.address) { %><span><%- icon('store', 16) %> <%= settings.address %></span><% } %>
+    <% if (settings.email) { %><span><%- icon('message', 16) %> <%= settings.email %></span><% } %>
+  </section>
+<% } %>
+
+<%- include('partials/public-foot', { settings }) %>

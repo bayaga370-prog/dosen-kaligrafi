@@ -1,0 +1,43 @@
+<%- include('../partials/shop-admin-head') %>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Pengaturan</span>
+    <h1>Pembayaran</h1>
+    <p class="lede">Data ini tampil di halaman pesanan pembeli. Teks kontak diatur di menu Halaman depan.</p>
+  </div>
+</div>
+
+<form class="card card-pad form-stack" method="post" action="/toko-admin/pengaturan">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+  <div class="card-head compact">
+    <div><span class="eyebrow">Transfer manual</span><h2>Rekening tujuan</h2></div>
+  </div>
+  <div class="form-grid">
+    <label class="field">
+      <span class="field-label">Nama bank</span>
+      <input type="text" name="bank_name" value="<%= settings.bank_name || '' %>" maxlength="80" placeholder="Bank Syariah Indonesia">
+    </label>
+    <label class="field">
+      <span class="field-label">Nomor rekening</span>
+      <input type="text" name="bank_account" value="<%= settings.bank_account || '' %>" maxlength="40" placeholder="7123456789">
+    </label>
+  </div>
+  <label class="field">
+    <span class="field-label">Atas nama</span>
+    <input type="text" name="bank_holder" value="<%= settings.bank_holder || '' %>" maxlength="80">
+  </label>
+  <label class="field">
+    <span class="field-label">Instruksi pembayaran</span>
+    <textarea name="pay_note" rows="3" maxlength="600"><%= settings.pay_note || '' %></textarea>
+  </label>
+  <label class="field">
+    <span class="field-label">Keterangan ongkir</span>
+    <textarea name="shipping_note" rows="2" maxlength="600"><%= settings.shipping_note || '' %></textarea>
+  </label>
+
+  <button class="btn btn-primary" type="submit"><%- icon('check', 17) %> Simpan pengaturan</button>
+</form>
+
+<%- include('../partials/shop-admin-foot') %>

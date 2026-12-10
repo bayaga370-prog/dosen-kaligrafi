@@ -125,6 +125,82 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS site_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS products (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  nama TEXT NOT NULL,
+  deskripsi TEXT NOT NULL DEFAULT '',
+  harga INTEGER NOT NULL DEFAULT 0,
+  stok INTEGER NOT NULL DEFAULT 0,
+  kategori TEXT NOT NULL DEFAULT 'Lainnya',
+  foto_url TEXT,
+  video_url TEXT,
+  is_featured INTEGER NOT NULL DEFAULT 0,
+  is_recommended INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  urutan INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS product_variants (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  nama TEXT NOT NULL,
+  harga INTEGER NOT NULL DEFAULT 0,
+  stok INTEGER NOT NULL DEFAULT 0,
+  urutan INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS product_media (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  url TEXT NOT NULL,
+  tipe TEXT NOT NULL DEFAULT 'image' CHECK (tipe IN ('image','video')),
+  urutan INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kode TEXT NOT NULL UNIQUE,
+  customer_id INTEGER,
+  nama TEXT NOT NULL,
+  whatsapp TEXT NOT NULL,
+  email TEXT NOT NULL DEFAULT '',
+  alamat TEXT NOT NULL DEFAULT '',
+  catatan TEXT NOT NULL DEFAULT '',
+  metode TEXT NOT NULL DEFAULT 'kirim' CHECK (metode IN ('kirim','ambil')),
+  subtotal INTEGER NOT NULL DEFAULT 0,
+  ongkir INTEGER NOT NULL DEFAULT 0,
+  total INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'menunggu_ongkir',
+  bukti_url TEXT,
+  admin_note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+  variant_id INTEGER REFERENCES product_variants(id) ON DELETE SET NULL,
+  nama_produk TEXT NOT NULL,
+  nama_varian TEXT,
+  harga INTEGER NOT NULL DEFAULT 0,
+  jumlah INTEGER NOT NULL DEFAULT 1,
+  subtotal INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_products_active ON products(is_active, urutan);
+CREATE INDEX IF NOT EXISTS idx_variants_product ON product_variants(product_id, urutan);
+CREATE INDEX IF NOT EXISTS idx_product_media ON product_media(product_id, urutan);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_order_items ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_enroll_user ON enrollments(user_id);
 CREATE INDEX IF NOT EXISTS idx_lessons_class ON lessons(class_id, urutan);
 CREATE INDEX IF NOT EXISTS idx_assess_lesson ON assessments(lesson_id);
@@ -133,7 +209,39 @@ CREATE INDEX IF NOT EXISTS idx_subs_user ON submissions(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_subs_assess ON submissions(assessment_id);
 CREATE INDEX IF NOT EXISTS idx_comments_lesson ON comments(lesson_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS customers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_hash TEXT NOT NULL,
+  full_name TEXT NOT NULL,
+  whatsapp TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS customer_sessions (
+  id TEXT PRIMARY KEY,
+  customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  user_agent TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_seen TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_customer_sessions ON customer_sessions(customer_id);
 `);
+
+// Kolom baru untuk basis data lama: akun pembeli dan rekomendasi produk.
+function ensureColumn(table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!columns.some((item) => item.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+ensureColumn('orders', 'customer_id', 'INTEGER');
+ensureColumn('products', 'is_recommended', 'INTEGER NOT NULL DEFAULT 0');
+db.exec('CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id, created_at)');
 
 function ts(daysAgo = 0) {
   const d = new Date(Date.now() - daysAgo * 86400000);
@@ -576,6 +684,122 @@ function runExpiry() {
 if (Number(db.prepare('SELECT COUNT(*) AS c FROM users').get().c) === 0) {
   seed();
 }
+function seedShop() {
+  const insSetting = db.prepare('INSERT INTO site_settings (key, value) VALUES (?, ?)');
+  const insProduct = db.prepare(`
+    INSERT INTO products (slug, nama, deskripsi, harga, stok, kategori, foto_url, is_featured, is_active, urutan)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+  `);
+  const insVariant = db.prepare('INSERT INTO product_variants (product_id, nama, harga, stok, urutan) VALUES (?, ?, ?, ?, ?)');
+  const insMedia = db.prepare('INSERT INTO product_media (product_id, url, tipe, urutan) VALUES (?, ?, ?, ?)');
+
+  const photo = '/static/img/atelier.jpg';
+  const settingRows = [
+    ['hero_eyebrow', 'Kelas privat · seni & khat'],
+    ['hero_title', 'Belajar khat dengan bimbingan, lalu miliki alat dan karyanya.'],
+    ['hero_text', 'Qalam Studio membuka ruang belajar kaligrafi Arab untuk pemula sampai lanjutan. Kelas berjalan privat, karya dinilai langsung oleh pengajar, dan toko menyediakan alat tulis serta karya kaligrafi pilihan.'],
+    ['about_title', 'Satu ruang untuk belajar dan berkarya'],
+    ['about_text', 'Setiap siswa mendapat kelas privat, materi bertahap, koreksi tashih dari pengajar, dan sertifikat setelah semua ujian dinilai.\n\nToko Qalam Studio menyediakan qalam, tinta, kertas latihan, dan karya kaligrafi. Pembeli tidak harus menjadi siswa. Semua pesanan dikirim dari studio di Yogyakarta.'],
+    ['quote', 'Kaligrafi adalah geometri yang lahir dari jiwa.'],
+    ['quote_ref', '— Qalam Studio'],
+    ['wa', '6281234567890'],
+    ['email', 'halo@qalamstudio.id'],
+    ['address', 'Jl. Kaliurang KM 5, Sleman, Yogyakarta'],
+    ['instagram', '@qalamstudio'],
+    ['bank_name', 'Bank Syariah Indonesia'],
+    ['bank_account', '7123456789'],
+    ['bank_holder', 'Qalam Studio'],
+    ['pay_note', 'Transfer sesuai total pesanan, lalu unggah foto bukti transfer di halaman pesanan. Pesanan diproses setelah bukti diverifikasi.'],
+    ['shipping_note', 'Ongkos kirim dihitung oleh pengajar setelah pesanan masuk. Anda akan melihat total akhir sebelum membayar.'],
+  ];
+
+  const products = [
+    {
+      slug: 'qalam-handam-3mm',
+      nama: 'Qalam Handam 3 mm',
+      deskripsi: 'Qalam potong tangan dari bambu pilihan. Ujung sudah diraut dan siap dipakai untuk latihan khat Naskhi.\n\nSetiap qalam diperiksa satu per satu. Lebar mata 3 mm cocok untuk pemula.',
+      harga: 85000,
+      stok: 12,
+      kategori: 'Alat tulis',
+      featured: 1,
+      urutan: 1,
+    },
+    {
+      slug: 'tinta-kaligrafi-hitam-50ml',
+      nama: 'Tinta Kaligrafi Hitam 50 ml',
+      deskripsi: 'Tinta hitam pekat dengan daya lekat baik di kertas halus. Tidak cepat mengering di ujung qalam sehingga tarikan tetap lancar.',
+      harga: 65000,
+      stok: 20,
+      kategori: 'Alat tulis',
+      featured: 0,
+      urutan: 2,
+    },
+    {
+      slug: 'kertas-latihan-a4-50-lembar',
+      nama: 'Kertas Latihan A4 (50 lembar)',
+      deskripsi: 'Kertas halus 100 gsm untuk latihan khat. Permukaan rata, tidak mudah tembus tinta, dan cocok untuk qalam maupun kuas.',
+      harga: 45000,
+      stok: 30,
+      kategori: 'Kertas',
+      featured: 0,
+      urutan: 3,
+    },
+    {
+      slug: 'set-pemula-khat-naskhi',
+      nama: 'Set Pemula Khat Naskhi',
+      deskripsi: 'Paket lengkap untuk memulai kelas Naskhi: qalam, tinta, kertas latihan, dan panduan cetak. Tersedia dua ukuran qalam.',
+      harga: 185000,
+      stok: 8,
+      kategori: 'Paket',
+      featured: 1,
+      urutan: 4,
+    },
+  ];
+
+  db.exec('BEGIN');
+  try {
+    for (const [key, value] of settingRows) insSetting.run(key, value);
+
+    for (const item of products) {
+      const id = Number(insProduct.run(
+        item.slug,
+        item.nama,
+        item.deskripsi,
+        item.harga,
+        item.stok,
+        item.kategori,
+        photo,
+        item.featured,
+        item.urutan,
+      ).lastInsertRowid);
+      insMedia.run(id, photo, 'image', 0);
+      if (item.slug === 'set-pemula-khat-naskhi') {
+        insVariant.run(id, 'Qalam 3 mm', 185000, 5, 1);
+        insVariant.run(id, 'Qalam 5 mm', 195000, 3, 2);
+      }
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+function seedCustomer() {
+  const username = 'pembeli';
+  if (db.prepare('SELECT id FROM customers WHERE username = ?').get(username)) return;
+  db.prepare('INSERT INTO customers (username, password_hash, full_name, whatsapp, address) VALUES (?, ?, ?, ?, ?)')
+    .run(
+      username,
+      hashPassword('pembeli123'),
+      'Rina Pembeli',
+      '081234567890',
+      'Jl. Melati No. 12, Sleman, Yogyakarta 55281',
+    );
+}
+
 runExpiry();
+if (Number(db.prepare('SELECT COUNT(*) AS c FROM site_settings').get().c) === 0) seedShop();
+if (Number(db.prepare('SELECT COUNT(*) AS c FROM customers').get().c) === 0) seedCustomer();
 
 module.exports = { db, runExpiry, UPLOAD_DIR, DEMO_VIDEO };

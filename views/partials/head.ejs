@@ -27,6 +27,7 @@
         <a class="nav-link <%= active === 'admin-students' ? 'is-active' : '' %>" href="/admin/siswa"><%- icon('users') %> Siswa</a>
         <a class="nav-link <%= active === 'admin-classes' ? 'is-active' : '' %>" href="/admin/kelas"><%- icon('layers') %> Kelas &amp; materi</a>
         <a class="nav-link <%= active === 'admin-review' ? 'is-active' : '' %>" href="/admin/koreksi"><%- icon('clipboard') %> Koreksi tashih</a>
+        <a class="nav-link" href="/toko-admin"><%- icon('tag') %> Kelola toko</a>
       <% } else { %>
         <span class="nav-label">Belajar</span>
         <a class="nav-link <%= active === 'home' ? 'is-active' : '' %>" href="/dashboard"><%- icon('home') %> Dashboard</a>

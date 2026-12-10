@@ -1,0 +1,107 @@
+<%- include('../partials/shop-admin-head') %>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Toko</span>
+    <h1>Produk</h1>
+    <p class="lede">Atur harga, stok, deskripsi, foto, dan video. Produk nonaktif tidak tampil di toko.</p>
+  </div>
+</div>
+
+<% if (error) { %>
+  <div class="alert alert-err" role="alert"><%- icon('alert', 20) %><span><%= error %></span></div>
+<% } %>
+
+<div class="admin-grid">
+  <section class="card">
+    <header class="card-head">
+      <div><span class="eyebrow"><%= products.length %> produk</span><h2>Daftar produk</h2></div>
+    </header>
+    <% if (!products.length) { %>
+      <div class="empty empty-inline"><%- icon('tag', 26) %><p>Belum ada produk. Tambahkan produk pertama Anda.</p></div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Produk</th><th>Kategori</th><th>Harga</th><th>Stok</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <% products.forEach((item) => { %>
+              <tr>
+                <td>
+                  <div class="table-person">
+                    <span class="table-thumb"><img src="<%= item.foto_url || '/static/img/atelier.jpg' %>" alt="" loading="lazy"></span>
+                    <span>
+                      <strong><%= item.nama %></strong>
+                      <% if (item.variants.length) { %><br><span class="muted small"><%= item.variants.length %> varian</span><% } %>
+                    </span>
+                  </div>
+                </td>
+                <td><%= item.kategori %></td>
+                <td class="nowrap"><%= rupiah(item.harga) %></td>
+                <td><span class="badge <%= item.stok_total > 5 ? 'badge-green' : item.stok_total ? 'badge-gold' : 'badge-red' %>"><%= item.stok_total %></span></td>
+                <td>
+                  <span class="badge <%= item.is_active ? 'badge-green' : 'badge-muted' %>"><%= item.is_active ? 'Tampil' : 'Disembunyikan' %></span>
+                  <% if (item.is_featured) { %><span class="badge badge-gold">Unggulan</span><% } %>
+                  <% if (item.is_recommended) { %><span class="badge badge-ink">Rekomendasi</span><% } %>
+                </td>
+                <td class="ta-right"><a class="btn btn-sm btn-ghost" href="/toko-admin/produk/<%= item.id %>">Kelola</a></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <aside class="card card-pad" id="tambah">
+    <div class="card-head compact">
+      <div><span class="eyebrow">Baru</span><h2>Tambah produk</h2></div>
+    </div>
+    <form class="form-stack" method="post" action="/toko-admin/produk" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="field">
+        <span class="field-label">Nama produk</span>
+        <input type="text" name="nama" required maxlength="100" placeholder="Contoh: Qalam Handam 3 mm">
+      </label>
+      <div class="form-grid">
+        <label class="field">
+          <span class="field-label">Harga (Rp)</span>
+          <input type="number" name="harga" min="0" step="500" value="0" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Stok</span>
+          <input type="number" name="stok" min="0" value="0" required>
+        </label>
+      </div>
+      <label class="field">
+        <span class="field-label">Kategori</span>
+        <input type="text" name="kategori" maxlength="40" value="Alat tulis" list="kategori-list">
+        <datalist id="kategori-list">
+          <option value="Alat tulis"></option>
+          <option value="Kertas"></option>
+          <option value="Karya"></option>
+          <option value="Paket"></option>
+        </datalist>
+      </label>
+      <label class="field">
+        <span class="field-label">Deskripsi</span>
+        <textarea name="deskripsi" rows="4" maxlength="5000" placeholder="Bahan, ukuran, dan isi paket"></textarea>
+      </label>
+      <label class="field">
+        <span class="field-label">Foto utama</span>
+        <input type="file" name="foto" accept="image/*">
+      </label>
+      <label class="field">
+        <span class="field-label">Video produk (opsional)</span>
+        <input type="file" name="video" accept="video/*">
+      </label>
+      <div class="check-row">
+        <label class="check"><input type="checkbox" name="is_active" checked> Tampilkan di toko</label>
+        <label class="check"><input type="checkbox" name="is_featured"> Jadikan unggulan</label>
+        <label class="check"><input type="checkbox" name="is_recommended"> Rekomendasi untuk pembeli</label>
+      </div>
+      <button class="btn btn-primary" type="submit"><%- icon('plus', 17) %> Simpan produk</button>
+    </form>
+  </aside>
+</div>
+
+<%- include('../partials/shop-admin-foot') %>

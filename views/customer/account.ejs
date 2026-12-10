@@ -1,0 +1,69 @@
+<%- include('../partials/public-head') %>
+
+<div class="page-head shop-head">
+  <div>
+    <span class="eyebrow">Akun pembeli</span>
+    <h1>Akun dan alamat</h1>
+    <p class="lede">Perbarui nama, nomor WhatsApp, alamat pengiriman, dan password akun.</p>
+  </div>
+  <a class="btn btn-ghost" href="/saya">Kembali ke dashboard</a>
+</div>
+
+<% if (error) { %>
+  <div class="alert alert-err" role="alert"><%- icon('alert', 20) %><span><%= error %></span></div>
+<% } %>
+
+<div class="account-grid">
+  <section class="card card-pad">
+    <div class="card-head compact">
+      <div><span class="eyebrow">Profil</span><h2>Nama dan alamat</h2></div>
+    </div>
+    <form class="form-stack" method="post" action="/saya/profil">
+      <input type="hidden" name="_t" value="<%= shopToken %>">
+      <label class="field">
+        <span class="field-label">Username</span>
+        <input type="text" value="<%= customer.username %>" disabled>
+        <span class="hint">Username tidak dapat diubah.</span>
+      </label>
+      <label class="field">
+        <span class="field-label">Nama lengkap</span>
+        <input type="text" name="full_name" value="<%= customer.full_name %>" required minlength="2" maxlength="80">
+      </label>
+      <label class="field">
+        <span class="field-label">Nomor WhatsApp</span>
+        <input type="text" name="whatsapp" value="<%= customer.whatsapp %>" maxlength="20" placeholder="08xxxxxxxxxx">
+      </label>
+      <label class="field">
+        <span class="field-label">Alamat pengiriman</span>
+        <textarea name="address" rows="3" required minlength="10" maxlength="300" placeholder="Jalan, nomor rumah, kelurahan, kota, kode pos"><%= customer.address %></textarea>
+        <span class="hint">Alamat ini dipakai otomatis saat checkout.</span>
+      </label>
+      <button class="btn btn-primary" type="submit"><%- icon('check', 17) %> Simpan profil</button>
+    </form>
+  </section>
+
+  <section class="card card-pad">
+    <div class="card-head compact">
+      <div><span class="eyebrow">Keamanan</span><h2>Ganti password</h2></div>
+    </div>
+    <form class="form-stack" method="post" action="/saya/password">
+      <input type="hidden" name="_t" value="<%= shopToken %>">
+      <label class="field">
+        <span class="field-label">Password saat ini</span>
+        <input type="password" name="old_password" autocomplete="current-password" required>
+      </label>
+      <label class="field">
+        <span class="field-label">Password baru</span>
+        <input type="password" name="new_password" autocomplete="new-password" minlength="8" required>
+        <span class="hint">Minimal 8 karakter.</span>
+      </label>
+      <label class="field">
+        <span class="field-label">Ulangi password baru</span>
+        <input type="password" name="confirm_password" autocomplete="new-password" minlength="8" required>
+      </label>
+      <button class="btn btn-primary" type="submit">Simpan password</button>
+    </form>
+  </section>
+</div>
+
+<%- include('../partials/public-foot') %>

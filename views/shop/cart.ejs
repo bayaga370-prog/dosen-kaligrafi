@@ -1,0 +1,58 @@
+<%- include('../partials/public-head') %>
+
+<div class="page-head shop-head">
+  <div>
+    <span class="eyebrow">Keranjang</span>
+    <h1>Keranjang belanja</h1>
+  </div>
+  <a class="btn btn-ghost" href="/toko">Lanjut belanja</a>
+</div>
+
+<% if (!cart.rows.length) { %>
+  <div class="empty card">
+    <%- icon('cart', 30) %>
+    <h3>Keranjang masih kosong</h3>
+    <p>Pilih qalam, tinta, atau karya kaligrafi dari toko.</p>
+    <a class="btn btn-primary" href="/toko">Buka toko</a>
+  </div>
+<% } else { %>
+  <div class="cart-layout">
+    <div class="card cart-list">
+      <% cart.rows.forEach((row, index) => { %>
+        <div class="cart-row">
+          <a class="cart-thumb" href="/toko/<%= row.product.slug %>">
+            <img src="<%= row.foto %>" alt="<%= row.product.nama %>">
+          </a>
+          <div class="cart-main">
+            <a class="cart-name" href="/toko/<%= row.product.slug %>"><%= row.product.nama %></a>
+            <% if (row.variant) { %><span class="muted small">Varian: <%= row.variant.nama %></span><% } %>
+            <span class="muted small"><%= rupiah(row.harga) %> · stok <%= row.stok %></span>
+          </div>
+          <form class="cart-qty" method="post" action="/keranjang/ubah">
+            <input type="hidden" name="_t" value="<%= shopToken %>">
+            <input type="hidden" name="index" value="<%= index %>">
+            <input type="number" name="jumlah" min="0" max="<%= row.stok %>" value="<%= row.jumlah %>" aria-label="Jumlah <%= row.product.nama %>">
+            <button class="btn btn-sm btn-ghost" type="submit">Ubah</button>
+          </form>
+          <div class="cart-price"><%= rupiah(row.subtotal) %></div>
+          <form method="post" action="/keranjang/hapus">
+            <input type="hidden" name="_t" value="<%= shopToken %>">
+            <input type="hidden" name="index" value="<%= index %>">
+            <button class="icon-btn cart-remove" type="submit" aria-label="Hapus <%= row.product.nama %>"><%- icon('trash', 18) %></button>
+          </form>
+        </div>
+      <% }) %>
+    </div>
+
+    <aside class="card card-pad cart-summary">
+      <span class="eyebrow">Ringkasan</span>
+      <div class="sum-row"><span>Subtotal (<%= cart.count %> item)</span><strong><%= rupiah(cart.subtotal) %></strong></div>
+      <div class="sum-row"><span>Ongkir</span><span class="muted">Dihitung pengajar</span></div>
+      <div class="sum-row sum-total"><span>Total sementara</span><strong><%= rupiah(cart.subtotal) %></strong></div>
+      <a class="btn btn-primary btn-block btn-lg" href="/checkout">Lanjut ke checkout <%- icon('arrowRight', 18) %></a>
+      <p class="muted small">Total akhir muncul setelah pengajar mengisi ongkos kirim.</p>
+    </aside>
+  </div>
+<% } %>
+
+<%- include('../partials/public-foot') %>

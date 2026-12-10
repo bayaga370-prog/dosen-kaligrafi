@@ -1,0 +1,40 @@
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="site-foot-inner">
+    <div class="site-foot-brand">
+      <strong>Qalam Studio</strong>
+      <p>Kelas privat seni &amp; khat kaligrafi Arab, dan toko alat tulis serta karya kaligrafi.</p>
+    </div>
+    <div class="site-foot-cols">
+      <div>
+        <span class="site-foot-title">Jelajahi</span>
+        <a href="/toko">Toko</a>
+        <a href="/#kelas">Kelas</a>
+        <a href="/lacak">Lacak pesanan</a>
+      </div>
+      <div>
+        <span class="site-foot-title">Akun</span>
+        <% if (typeof customer !== 'undefined' && customer) { %>
+          <a href="/saya">Dashboard pembeli</a>
+        <% } else { %>
+          <a href="/masuk">Masuk akun pembeli</a>
+        <% } %>
+        <a href="/keranjang">Keranjang</a>
+        <a href="/login">Masuk kelas</a>
+        <% if (typeof settings !== 'undefined' && settings.wa) { %>
+          <a href="https://wa.me/<%= String(settings.wa).replace(/\D/g, '') %>" target="_blank" rel="noopener">WhatsApp</a>
+        <% } %>
+      </div>
+    </div>
+  </div>
+  <div class="site-foot-base">
+    <span>© <%= new Date().getFullYear() %> Qalam Studio · Waktu Indonesia Barat</span>
+    <span>Dibuat untuk belajar dan berkarya</span>
+  </div>
+</footer>
+
+<script src="/static/js/shop.js" defer></script>
+</body>
+</html>

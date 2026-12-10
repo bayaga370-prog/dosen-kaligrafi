@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title ? title + ' · Qalam Studio' : 'Qalam Studio · Kelas khat & toko kaligrafi' %></title>
+  <meta name="theme-color" content="#16352c">
+  <meta name="description" content="Kelas privat seni dan khat kaligrafi Arab, serta toko alat tulis dan karya kaligrafi.">
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="site-body">
+<header class="site-bar">
+  <div class="site-bar-inner">
+    <a class="brand brand-dark" href="/">
+      <%- include('brand') %>
+      <span class="brand-text"><strong>Qalam</strong><span>Studio Khat</span></span>
+    </a>
+    <nav class="site-links" aria-label="Menu situs">
+      <a href="/" class="<%= currentPath === '/' ? 'is-active' : '' %>">Beranda</a>
+      <a href="/toko" class="<%= currentPath.startsWith('/toko') ? 'is-active' : '' %>">Toko</a>
+      <a href="/#kelas">Kelas</a>
+      <a href="/lacak" class="<%= currentPath === '/lacak' ? 'is-active' : '' %>">Lacak pesanan</a>
+    </nav>
+    <div class="site-actions">
+      <a class="site-cart" href="/keranjang" aria-label="Keranjang belanja">
+        <%- icon('cart', 20) %>
+        <% if (cartCount) { %><span class="site-cart-count"><%= cartCount %></span><% } %>
+        <span class="site-cart-text">Keranjang</span>
+      </a>
+      <% if (customer) { %>
+        <a class="site-account" href="/saya">
+          <span class="avatar avatar-sm"><%= initials(customer.full_name) %></span>
+          <span>Dashboard saya</span>
+        </a>
+      <% } else if (!user) { %>
+        <a class="btn btn-sm btn-ghost" href="/masuk">Masuk</a>
+      <% } %>
+      <% if (user) { %>
+        <a class="btn btn-sm btn-primary" href="<%= user.role === 'admin' ? '/admin' : '/dashboard' %>">Ruang belajar</a>
+      <% } %>
+    </div>
+  </div>
+</header>
+
+<main class="site-main">
+  <div class="site-wrap">
+    <%- include('flash') %>

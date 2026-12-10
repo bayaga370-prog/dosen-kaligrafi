@@ -1,0 +1,150 @@
+<%- include('../partials/shop-admin-head') %>
+<%
+  const info = shopStatus(order.status);
+  const waText = encodeURIComponent('Halo ' + order.nama + ', pesanan ' + order.kode + ' di Qalam Studio. ');
+%>
+
+<nav class="breadcrumb">
+  <a href="/toko-admin/pesanan">Pesanan</a> <%- icon('chevronRight', 13) %>
+  <span><%= order.kode %></span>
+</nav>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Pesanan</span>
+    <h1><%= order.kode %></h1>
+    <p class="lede">Dibuat <%= fmtDateTime(order.created_at) %> · terakhir diubah <%= fmtDateTime(order.updated_at) %></p>
+  </div>
+  <span class="badge badge-<%= info.tone %> badge-lg"><%= info.label %></span>
+</div>
+
+<% if (error) { %>
+  <div class="alert alert-err" role="alert"><%- icon('alert', 20) %><span><%= error %></span></div>
+<% } %>
+
+<div class="dash-grid">
+  <div class="dash-main">
+    <section class="card">
+      <header class="card-head">
+        <div><span class="eyebrow">Rincian</span><h2>Produk</h2></div>
+        <span class="muted small"><%= items.reduce((sum, item) => sum + item.jumlah, 0) %> item</span>
+      </header>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Produk</th><th>Harga</th><th>Jumlah</th><th class="ta-right">Subtotal</th></tr></thead>
+          <tbody>
+            <% items.forEach((item) => { %>
+              <tr>
+                <td><strong><%= item.nama_produk %></strong><% if (item.nama_varian) { %><br><span class="muted small"><%= item.nama_varian %></span><% } %></td>
+                <td class="nowrap"><%= rupiah(item.harga) %></td>
+                <td><%= item.jumlah %></td>
+                <td class="ta-right nowrap"><%= rupiah(item.subtotal) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <div class="order-totals">
+        <div class="sum-row"><span>Subtotal</span><strong><%= rupiah(order.subtotal) %></strong></div>
+        <div class="sum-row"><span>Ongkir</span><strong><%= rupiah(order.ongkir) %></strong></div>
+        <div class="sum-row sum-total"><span>Total</span><strong><%= rupiah(order.total) %></strong></div>
+      </div>
+    </section>
+
+    <section class="card card-pad">
+      <div class="card-head compact">
+        <div><span class="eyebrow">Ongkir</span><h2>Biaya kirim</h2></div>
+      </div>
+      <form class="inline-form" method="post" action="/toko-admin/pesanan/<%= order.id %>/ongkir">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label class="field">
+          <span class="field-label">Ongkir (Rp)</span>
+          <input type="number" name="ongkir" min="0" step="1000" value="<%= order.ongkir %>" required>
+        </label>
+        <button class="btn btn-primary" type="submit">Simpan ongkir</button>
+      </form>
+      <p class="muted small">
+        <%= order.metode === 'ambil' ? 'Pembeli memilih ambil di studio. Ongkir boleh 0.' : 'Isi ongkir setelah alamat diperiksa. Status berubah ke menunggu pembayaran.' %>
+      </p>
+    </section>
+
+    <section class="card card-pad">
+      <div class="card-head compact">
+        <div><span class="eyebrow">Pembayaran</span><h2>Bukti transfer</h2></div>
+      </div>
+      <% if (order.bukti_url) { %>
+        <% if (/\.pdf$/i.test(order.bukti_url)) { %>
+          <a class="btn btn-ghost" href="<%= order.bukti_url %>" target="_blank" rel="noopener"><%- icon('file', 17) %> Buka bukti PDF</a>
+        <% } else { %>
+          <a class="proof-preview" href="<%= order.bukti_url %>" target="_blank" rel="noopener">
+            <img src="<%= order.bukti_url %>" alt="Bukti transfer <%= order.kode %>">
+            <span><%- icon('expand', 16) %> Buka bukti ukuran penuh</span>
+          </a>
+        <% } %>
+      <% } else { %>
+        <p class="muted small">Pembeli belum mengunggah bukti transfer.</p>
+      <% } %>
+      <div class="form-actions status-actions">
+        <% if (order.status === 'menunggu_verifikasi') { %>
+          <form method="post" action="/toko-admin/pesanan/<%= order.id %>/status">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="action" value="verifikasi">
+            <button class="btn btn-primary" type="submit"><%- icon('check', 17) %> Verifikasi &amp; proses</button>
+          </form>
+        <% } %>
+        <% if (order.status === 'diproses') { %>
+          <form method="post" action="/toko-admin/pesanan/<%= order.id %>/status">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="action" value="kirim">
+            <button class="btn btn-primary" type="submit"><%- icon('truck', 17) %> Tandai dikirim</button>
+          </form>
+        <% } %>
+        <% if (order.status === 'dikirim') { %>
+          <form method="post" action="/toko-admin/pesanan/<%= order.id %>/status">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="action" value="selesai">
+            <button class="btn btn-primary" type="submit"><%- icon('check', 17) %> Tandai selesai</button>
+          </form>
+        <% } %>
+        <% if (['menunggu_ongkir', 'menunggu_bayar', 'menunggu_verifikasi'].includes(order.status)) { %>
+          <form method="post" action="/toko-admin/pesanan/<%= order.id %>/status" data-confirm="Batalkan pesanan ini?">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="action" value="batal">
+            <button class="btn btn-danger" type="submit"><%- icon('x', 17) %> Batalkan</button>
+          </form>
+        <% } %>
+      </div>
+      <p class="muted small">Stok berkurang otomatis saat pembayaran diverifikasi.</p>
+    </section>
+
+    <section class="card card-pad">
+      <div class="card-head compact">
+        <div><span class="eyebrow">Catatan</span><h2>Pesan untuk pembeli</h2></div>
+      </div>
+      <form class="form-stack" method="post" action="/toko-admin/pesanan/<%= order.id %>/catatan">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label class="field">
+          <span class="field-label">Catatan (tampil di halaman pesanan pembeli)</span>
+          <textarea name="admin_note" rows="3" maxlength="1000"><%= order.admin_note %></textarea>
+        </label>
+        <button class="btn btn-ghost btn-sm" type="submit">Simpan catatan</button>
+      </form>
+    </section>
+  </div>
+
+  <aside class="dash-side">
+    <section class="card card-pad">
+      <span class="eyebrow">Pembeli</span>
+      <h3><%= order.nama %></h3>
+      <p class="muted small"><%= order.whatsapp %></p>
+      <% if (order.email) { %><p class="muted small"><%= order.email %></p><% } %>
+      <p class="muted small"><%= order.metode === 'ambil' ? 'Ambil di studio' : 'Dikirim ke alamat' %></p>
+      <% if (order.alamat) { %><p class="small"><%= order.alamat %></p><% } %>
+      <% if (order.catatan) { %><p class="muted small">Catatan pembeli: <%= order.catatan %></p><% } %>
+      <a class="btn btn-ghost btn-block btn-sm" href="https://wa.me/<%= String(order.whatsapp).replace(/\D/g, '').replace(/^0/, '62') %>?text=<%= waText %>" target="_blank" rel="noopener"><%- icon('message', 16) %> Hubungi pembeli</a>
+      <a class="btn btn-ghost btn-block btn-sm" href="/pesanan/<%= order.kode %>" target="_blank" rel="noopener"><%- icon('eye', 16) %> Halaman pesanan</a>
+    </section>
+  </aside>
+</div>
+
+<%- include('../partials/shop-admin-foot') %>

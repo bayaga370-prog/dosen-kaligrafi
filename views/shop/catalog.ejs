@@ -1,0 +1,44 @@
+<%- include('../partials/public-head') %>
+
+<div class="page-head shop-head">
+  <div>
+    <span class="eyebrow">Toko Qalam</span>
+    <h1>Alat tulis &amp; karya kaligrafi</h1>
+    <p class="lede">Qalam, tinta, kertas latihan, dan karya pilihan dari studio. Pesanan dapat dibuat tanpa akun.</p>
+  </div>
+</div>
+
+<form class="shop-filter" method="get" action="/toko">
+  <label class="field">
+    <span class="field-label">Cari produk</span>
+    <input type="text" name="q" value="<%= cari %>" placeholder="Contoh: qalam, tinta, kertas">
+  </label>
+  <label class="field">
+    <span class="field-label">Kategori</span>
+    <select name="kategori">
+      <option value="">Semua kategori</option>
+      <% kategoriList.forEach((item) => { %>
+        <option value="<%= item %>" <%= kategori === item ? 'selected' : '' %>><%= item %></option>
+      <% }) %>
+    </select>
+  </label>
+  <button class="btn btn-primary" type="submit"><%- icon('search', 17) %> Cari</button>
+  <% if (cari || kategori) { %><a class="btn btn-ghost" href="/toko">Reset</a><% } %>
+</form>
+
+<% if (!products.length) { %>
+  <div class="empty card">
+    <%- icon('store', 30) %>
+    <h3>Belum ada produk</h3>
+    <p>Produk yang Anda cari belum tersedia. Coba kata kunci lain.</p>
+    <a class="btn btn-primary" href="/toko">Lihat semua produk</a>
+  </div>
+<% } else { %>
+  <div class="product-grid">
+    <% products.forEach((product) => { %>
+      <%- include('../partials/product-card', { product }) %>
+    <% }) %>
+  </div>
+<% } %>
+
+<%- include('../partials/public-foot') %>
