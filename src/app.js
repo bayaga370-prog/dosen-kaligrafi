@@ -31,8 +31,8 @@ app.use((_req, res, next) => {
 
 app.use('/static', express.static(path.join(ROOT, 'public'), { etag: true }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
-app.use(loadUser);
-app.use(loadCustomer);
+app.use((req, res, next) => { Promise.resolve(loadUser(req, res, next)).catch(next); });
+app.use((req, res, next) => { Promise.resolve(loadCustomer(req, res, next)).catch(next); });
 
 app.use((req, res, next) => {
   res.locals.icon = icon;

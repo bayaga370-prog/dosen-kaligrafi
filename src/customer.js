@@ -1,4 +1,4 @@
-const { db } = require('./db');
+const { one, all, run } = require('./db');
 const { randomToken, hashToken } = require('./helpers');
 const { verifyPassword } = require('./password');
 
@@ -35,19 +35,19 @@ function cookieOptions() {
   };
 }
 
-function cleanupSessions() {
-  db.prepare('DELETE FROM customer_sessions WHERE expires_at < ?').run(sqlNow());
+async function cleanupSessions() {
+  await run('DELETE FROM customer_sessions WHERE expires_at < ?', [sqlNow()]);
 }
 
-function loadCustomer(req, res, next) {
+async function loadCustomer(req, res, next) {
   req.customer = null;
   const token = parseCookies(req.headers.cookie || '')[COOKIE];
   if (token) {
-    const row = db.prepare(`
+    const row = await one(`
       SELECT s.id AS sid, s.expires_at, c.id, c.username, c.full_name, c.whatsapp, c.address
       FROM customer_sessions s JOIN customers c ON c.id = s.customer_id
       WHERE s.id = ?
-    `).get(hashToken(token));
+    `, [hashToken(token)]);
     if (row) {
       if (row.expires_at >= sqlNow()) {
         req.customer = {
@@ -58,9 +58,9 @@ function loadCustomer(req, res, next) {
           address: row.address,
         };
         req.customerSessionId = row.sid;
-        db.prepare("UPDATE customer_sessions SET last_seen = datetime('now') WHERE id = ? AND last_seen < datetime('now','-5 minutes')").run(row.sid);
+        await run("UPDATE customer_sessions SET last_seen = to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') WHERE id = ? AND last_seen < to_char(NOW() AT TIME ZONE 'UTC' - INTERVAL '5 minutes', 'YYYY-MM-DD HH24:MI:SS')", [row.sid]);
       } else {
-        db.prepare('DELETE FROM customer_sessions WHERE id = ?').run(row.sid);
+        await run('DELETE FROM customer_sessions WHERE id = ?', [row.sid]);
       }
     }
   }
@@ -68,18 +68,17 @@ function loadCustomer(req, res, next) {
   next();
 }
 
-function loginCustomer(customerId, ua, res) {
-  cleanupSessions();
+async function loginCustomer(customerId, ua, res) {
+  await cleanupSessions();
   const token = randomToken(32);
   const expires = new Date(Date.now() + DAYS * 86400000).toISOString().slice(0, 19).replace('T', ' ');
-  db.prepare('INSERT INTO customer_sessions (id, customer_id, user_agent, expires_at) VALUES (?, ?, ?, ?)')
-    .run(hashToken(token), customerId, String(ua || '').slice(0, 300), expires);
+  await run('INSERT INTO customer_sessions (id, customer_id, user_agent, expires_at) VALUES (?, ?, ?, ?)', [hashToken(token), customerId, String(ua || '').slice(0, 300), expires]);
   res.cookie(COOKIE, token, cookieOptions());
 }
 
-function logoutCustomer(req, res) {
+async function logoutCustomer(req, res) {
   if (req.customerSessionId) {
-    db.prepare('DELETE FROM customer_sessions WHERE id = ?').run(req.customerSessionId);
+    await run('DELETE FROM customer_sessions WHERE id = ?', [req.customerSessionId]);
   }
   res.clearCookie(COOKIE, { path: '/' });
 }
@@ -91,16 +90,16 @@ function requireCustomer(req, res, next) {
   next();
 }
 
-function verifyCustomerLogin(username, password) {
-  const row = db.prepare('SELECT * FROM customers WHERE username = ?').get(String(username || '').trim());
+async function verifyCustomerLogin(username, password) {
+  const row = await one('SELECT * FROM customers WHERE username = ?', [String(username || '').trim()]);
   if (!row) return null;
   if (!verifyPassword(password, row.password_hash)) return null;
   return row;
 }
 
-function revokeOtherCustomerSessions(customerId, currentId) {
-  const r = db.prepare('DELETE FROM customer_sessions WHERE customer_id = ? AND id != ?').run(customerId, currentId || '');
-  return Number(r.changes);
+async function revokeOtherCustomerSessions(customerId, currentId) {
+  const r = await run('DELETE FROM customer_sessions WHERE customer_id = ? AND id != ?', [customerId, currentId || '']);
+  return Number(r.rowCount);
 }
 
 module.exports = {

@@ -1,6 +1,7 @@
 const path = require('node:path');
 const express = require('express');
-const { db, UPLOAD_DIR } = require('../db');
+const { one, all, run } = require('../db');
+const { UPLOAD_DIR } = require('../db');
 const { accessFor } = require('../queries');
 const { parseCookies } = require('../shop');
 
@@ -8,7 +9,7 @@ const router = express.Router();
 
 // File unggahan tidak disajikan sebagai folder statis. Setiap permintaan
 // diperiksa terhadap materi, komentar, karya, produk, atau pesanan yang memakainya.
-router.get('/media/:name', (req, res) => {
+router.get('/media/:name', async (req, res, next) => {
   const name = req.params.name;
   if (!/^[A-Za-z0-9._-]+$/.test(name) || name.includes('..')) {
     return res.status(404).end();
@@ -18,42 +19,37 @@ router.get('/media/:name', (req, res) => {
   const loggedIn = Boolean(user && req.session);
 
   // Foto dan video produk boleh dilihat semua pengunjung toko.
-  const isProductMedia = Boolean(
-    db.prepare('SELECT 1 AS ok FROM products WHERE foto_url = ? OR video_url = ? LIMIT 1').get(url, url)
-    || db.prepare('SELECT 1 AS ok FROM product_media WHERE url = ? LIMIT 1').get(url),
-  );
+  const pm1 = await one('SELECT 1 AS ok FROM products WHERE foto_url = ? OR video_url = ? LIMIT 1', [url, url]);
+  const pm2 = await one('SELECT 1 AS ok FROM product_media WHERE url = ? LIMIT 1', [url]);
+  const isProductMedia = Boolean(pm1 || pm2);
   if (isProductMedia) return sendFile(res, name);
 
   if (!loggedIn) return res.status(404).end();
 
   let allowed = false;
 
-  const lesson = db
-    .prepare('SELECT class_id FROM lessons WHERE video_url = ? OR pdf_url = ?')
-    .get(url, url);
+  const lesson = await one('SELECT class_id FROM lessons WHERE video_url = ? OR pdf_url = ?', [url, url]);
   if (lesson) {
-    allowed = user.role === 'admin' || accessFor(user, lesson.class_id).allowed;
+    allowed = user.role === 'admin' || (await accessFor(user, lesson.class_id)).allowed;
   }
 
   if (!allowed) {
-    const comment = db.prepare(`
+    const comment = await one(`
       SELECT l.class_id FROM comments c JOIN lessons l ON l.id = c.lesson_id
       WHERE c.gambar_url = ?
-    `).get(url);
-    if (comment) allowed = user.role === 'admin' || accessFor(user, comment.class_id).allowed;
+    `, [url]);
+    if (comment) allowed = user.role === 'admin' || (await accessFor(user, comment.class_id)).allowed;
   }
 
   if (!allowed) {
-    const owners = db
-      .prepare('SELECT user_id FROM submissions WHERE file_url = ? OR video_url = ?')
-      .all(url, url);
+    const owners = await all('SELECT user_id FROM submissions WHERE file_url = ? OR video_url = ?', [url, url]);
     if (owners.length) {
       allowed = user.role === 'admin' || owners.some((row) => row.user_id === user.id);
     }
   }
 
   if (!allowed) {
-    const order = db.prepare('SELECT id FROM orders WHERE bukti_url = ?').get(url);
+    const order = await one('SELECT id FROM orders WHERE bukti_url = ?', [url]);
     if (order) allowed = user.role === 'admin';
   }
 
@@ -82,8 +78,8 @@ function sendFile(res, name) {
 }
 
 // Dipakai halaman pesanan: bukti transfer hanya untuk admin dan pemilik pesanan.
-router.get('/pesanan/:kode/bukti', (req, res) => {
-  const order = db.prepare('SELECT * FROM orders WHERE kode = ?').get(String(req.params.kode || '').toUpperCase());
+router.get('/pesanan/:kode/bukti', async (req, res, next) => {
+  const order = await one('SELECT * FROM orders WHERE kode = ?', [String(req.params.kode || '').toUpperCase()]);
   if (!order || !order.bukti_url) return res.status(404).end();
   const token = parseCookies(req.headers.cookie || '').shop_order;
   const owns = token === order.kode || (req.user && req.user.role === 'admin');

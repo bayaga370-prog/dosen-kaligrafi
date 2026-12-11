@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
-const { db } = require('./db');
+const { one, all, run } = require('./db');
+const { getPool } = require('./postgres');
 
-const CART_COOKIE = 'shop_cart';
 const TOKEN_COOKIE = 'shop_token';
 const MAX_ITEMS = 20;
 const MAX_QTY = 10;
@@ -27,23 +27,22 @@ function statusInfo(status) {
   return STATUS[status] || { label: status || '—', tone: 'muted', note: '' };
 }
 
-function settings() {
+async function settings() {
   const out = {};
-  for (const row of db.prepare('SELECT key, value FROM site_settings').all()) out[row.key] = row.value;
+  const rows = await all('SELECT key, value FROM site_settings');
+  for (const row of rows) out[row.key] = row.value;
   return out;
 }
 
-function setting(key, fallback = '') {
-  const row = db.prepare('SELECT value FROM site_settings WHERE key = ?').get(key);
+async function setting(key, fallback = '') {
+  const row = await one('SELECT value FROM site_settings WHERE key = ?', [key]);
   return row ? row.value : fallback;
 }
 
-function saveSettings(values) {
-  const stmt = db.prepare(`
-    INSERT INTO site_settings (key, value) VALUES (?, ?)
-    ON CONFLICT(key) DO UPDATE SET value = excluded.value
-  `);
-  for (const [key, value] of Object.entries(values)) stmt.run(key, String(value == null ? '' : value));
+async function saveSettings(values) {
+  for (const [key, value] of Object.entries(values)) {
+    await run(`INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, [key, String(value == null ? '' : value)]);
+  }
 }
 
 function parseCookies(header = '') {
@@ -62,13 +61,7 @@ function parseCookies(header = '') {
   return out;
 }
 
-function parseCart(raw) {
-  let list;
-  try {
-    list = JSON.parse(raw || '[]');
-  } catch {
-    return [];
-  }
+function normalizeItems(list) {
   if (!Array.isArray(list)) return [];
   return list
     .filter((item) => item && Number.isInteger(item.p) && Number.isInteger(item.q) && item.q > 0)
@@ -80,8 +73,36 @@ function parseCart(raw) {
     }));
 }
 
-function cartFrom(req) {
-  return parseCart(parseCookies(req.headers.cookie || '')[CART_COOKIE]);
+async function cartItems(token) {
+  const rows = await all('SELECT product_id, variant_id, jumlah FROM shop_cart_items WHERE token = ? ORDER BY id', [token]);
+  return normalizeItems(rows.map((row) => ({
+    p: Number(row.product_id),
+    v: row.variant_id == null ? null : Number(row.variant_id),
+    q: Number(row.jumlah),
+  })));
+}
+
+async function cartCount(token) {
+  const rows = await all('SELECT COALESCE(SUM(jumlah), 0) AS total FROM shop_cart_items WHERE token = ?', [token]);
+  return Number(rows[0].total);
+}
+
+async function saveCart(token, items) {
+  const list = normalizeItems(items);
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM shop_cart_items WHERE token = $1', [token]);
+    for (const item of list) {
+      await client.query('INSERT INTO shop_cart_items (token, product_id, variant_id, jumlah) VALUES ($1, $2, $3, $4)', [token, item.p, item.v, item.q]);
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 function cookieOptions() {
@@ -94,20 +115,16 @@ function cookieOptions() {
   };
 }
 
-function setCart(res, items) {
-  res.cookie(CART_COOKIE, JSON.stringify(items.slice(0, MAX_ITEMS)), cookieOptions());
-}
-
-function cartDetails(items) {
+async function cartDetails(items) {
   const rows = [];
   let subtotal = 0;
   let count = 0;
   for (const item of items) {
-    const product = db.prepare('SELECT * FROM products WHERE id = ? AND is_active = 1').get(item.p);
+    const product = await one('SELECT * FROM products WHERE id = ? AND is_active = 1', [item.p]);
     if (!product) continue;
     let variant = null;
     if (item.v) {
-      variant = db.prepare('SELECT * FROM product_variants WHERE id = ? AND product_id = ?').get(item.v, product.id);
+      variant = await one('SELECT * FROM product_variants WHERE id = ? AND product_id = ?', [item.v, product.id]);
       if (!variant) continue;
     }
     const harga = Number(variant ? variant.harga : product.harga);
@@ -139,34 +156,34 @@ function orderCode() {
   return `QL-${out.slice(0, 3)}${out.slice(3)}`;
 }
 
-function uniqueOrderCode() {
+async function uniqueOrderCode() {
   for (let i = 0; i < 8; i += 1) {
     const kode = orderCode();
-    if (!db.prepare('SELECT id FROM orders WHERE kode = ?').get(kode)) return kode;
+    const row = await one('SELECT id FROM orders WHERE kode = ?', [kode]);
+    if (!row) return kode;
   }
   return `QL-${Date.now().toString(36).toUpperCase()}`;
 }
 
-function orderByCode(kode) {
-  return db.prepare('SELECT * FROM orders WHERE kode = ?').get(String(kode || '').toUpperCase());
+async function orderByCode(kode) {
+  return one('SELECT * FROM orders WHERE kode = ?', [String(kode || '').toUpperCase()]);
 }
 
-function orderItems(orderId) {
-  return db.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id').all(orderId);
+async function orderItems(orderId) {
+  return all('SELECT * FROM order_items WHERE order_id = ? ORDER BY id', [orderId]);
 }
 
-function productWithStock(product) {
+async function productWithStock(product) {
   if (!product) return null;
-  const variants = db.prepare('SELECT * FROM product_variants WHERE product_id = ? ORDER BY urutan, id').all(product.id);
+  const variants = await all('SELECT * FROM product_variants WHERE product_id = ? ORDER BY urutan, id', [product.id]);
   const stok = variants.length
     ? variants.reduce((sum, v) => sum + Number(v.stok), 0)
     : Number(product.stok);
   return { ...product, variants, stok_total: stok };
 }
 
-function productPhotos(productId) {
-  const media = db.prepare('SELECT * FROM product_media WHERE product_id = ? ORDER BY urutan, id').all(productId);
-  return media;
+async function productPhotos(productId) {
+  return all('SELECT * FROM product_media WHERE product_id = ? ORDER BY urutan, id', [productId]);
 }
 
 function slugify(text) {
@@ -179,26 +196,25 @@ function slugify(text) {
     .slice(0, 60) || 'produk';
 }
 
-function uniqueSlug(text, ignoreId = 0) {
+async function uniqueSlug(text, ignoreId = 0) {
   const base = slugify(text);
   let slug = base;
   let n = 2;
-  while (db.prepare('SELECT id FROM products WHERE slug = ? AND id != ?').get(slug, ignoreId)) {
+  while (await one('SELECT id FROM products WHERE slug = ? AND id != ?', [slug, ignoreId])) {
     slug = `${base}-${n}`;
     n += 1;
   }
   return slug;
 }
 
-function countOrdersByStatus() {
-  const rows = db.prepare('SELECT status, COUNT(*) AS c FROM orders GROUP BY status').all();
+async function countOrdersByStatus() {
+  const rows = await all('SELECT status, COUNT(*) AS c FROM orders GROUP BY status');
   const out = {};
   for (const row of rows) out[row.status] = Number(row.c);
   return out;
 }
 
 module.exports = {
-  CART_COOKIE,
   TOKEN_COOKIE,
   MAX_ITEMS,
   MAX_QTY,
@@ -211,9 +227,9 @@ module.exports = {
   setting,
   saveSettings,
   parseCookies,
-  parseCart,
-  cartFrom,
-  setCart,
+  cartItems,
+  cartCount,
+  saveCart,
   cartDetails,
   uniqueOrderCode,
   orderByCode,

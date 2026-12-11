@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { db } = require('./db');
+const { one, all, run } = require('./db');
 const { randomToken, hashToken, deviceLabel } = require('./helpers');
 const { verifyPassword } = require('./password');
 
@@ -10,26 +10,22 @@ function sqlNow() {
   return new Date().toISOString().slice(0, 19).replace('T', ' ');
 }
 
-function cleanupSessions() {
-  db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(sqlNow());
+async function cleanupSessions() {
+  await run('DELETE FROM sessions WHERE expires_at < ?', [sqlNow()]);
 }
 
-function activeSessionCount(userId) {
-  const row = db
-    .prepare('SELECT COUNT(*) AS c FROM sessions WHERE user_id = ? AND expires_at >= ?')
-    .get(userId, sqlNow());
+async function activeSessionCount(userId) {
+  const row = await one('SELECT COUNT(*) AS c FROM sessions WHERE user_id = ? AND expires_at >= ?', [userId, sqlNow()]);
   return Number(row.c);
 }
 
-function createSession(userId, userAgent = '') {
-  cleanupSessions();
+async function createSession(userId, userAgent = '') {
+  await cleanupSessions();
   const token = randomToken(32);
   const id = hashToken(token);
   const csrf = randomToken(24);
   const expires = new Date(Date.now() + SESSION_DAYS * 86400000).toISOString().slice(0, 19).replace('T', ' ');
-  db.prepare(
-    'INSERT INTO sessions (id, user_id, csrf, device, user_agent, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
-  ).run(id, userId, csrf, deviceLabel(userAgent), userAgent.slice(0, 300), expires);
+  await run('INSERT INTO sessions (id, user_id, csrf, device, user_agent, expires_at) VALUES (?, ?, ?, ?, ?, ?)', [id, userId, csrf, deviceLabel(userAgent), String(userAgent || '').slice(0, 300), expires]);
   return { token, csrf };
 }
 
@@ -72,16 +68,16 @@ function sameToken(a, b) {
   }
 }
 
-function loadUser(req, res, next) {
+async function loadUser(req, res, next) {
   req.user = null;
   req.session = null;
   const token = parseCookies(req.headers.cookie || '').sid;
   if (token) {
-    const row = db.prepare(`
+    const row = await one(`
       SELECT s.id AS sid, s.csrf, s.expires_at, u.id, u.username, u.role, u.full_name, u.must_change_password
       FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = ?
-    `).get(hashToken(token));
+    `, [hashToken(token)]);
     if (row) {
       if (row.expires_at >= sqlNow()) {
         req.user = {
@@ -92,9 +88,9 @@ function loadUser(req, res, next) {
           must_change_password: row.must_change_password,
         };
         req.session = { id: row.sid, csrf: row.csrf };
-        db.prepare("UPDATE sessions SET last_seen = datetime('now') WHERE id = ? AND last_seen < datetime('now','-5 minutes')").run(row.sid);
+        await run("UPDATE sessions SET last_seen = to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') WHERE id = ? AND last_seen < to_char(NOW() AT TIME ZONE 'UTC' - INTERVAL '5 minutes', 'YYYY-MM-DD HH24:MI:SS')", [row.sid]);
       } else {
-        db.prepare('DELETE FROM sessions WHERE id = ?').run(row.sid);
+        await run('DELETE FROM sessions WHERE id = ?', [row.sid]);
       }
     }
   }
@@ -142,7 +138,6 @@ function csrfProtect(req, res, next) {
   next();
 }
 
-// Pembatas percobaan login sederhana (8 gagal per 10 menit per IP + username).
 const attempts = new Map();
 const WINDOW = 10 * 60 * 1000;
 
@@ -173,38 +168,35 @@ function clearAttempts(key) {
   attempts.delete(key);
 }
 
-function loginUser(userId, req, res) {
-  cleanupSessions();
-  if (activeSessionCount(userId) >= MAX_DEVICES) {
+async function loginUser(userId, req, res) {
+  await cleanupSessions();
+  if (await activeSessionCount(userId) >= MAX_DEVICES) {
     return { error: `Akun ini sudah aktif di ${MAX_DEVICES} perangkat. Keluar dari perangkat lain atau minta pengajar mengakhiri sesi lama.` };
   }
-  const session = createSession(userId, req.get('user-agent') || '');
+  const session = await createSession(userId, req.get('user-agent') || '');
   setSessionCookie(res, session.token);
   return { ok: true };
 }
 
-function verifyLogin(username, password) {
-  const row = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username || '').trim());
+async function verifyLogin(username, password) {
+  const row = await one('SELECT * FROM users WHERE username = ?', [String(username || '').trim()]);
   if (!row) return null;
   if (!verifyPassword(password, row.password_hash)) return null;
   return row;
 }
 
-function ownSessions(userId) {
-  return db.prepare(`
-    SELECT id, device, created_at, last_seen, expires_at FROM sessions
-    WHERE user_id = ? AND expires_at >= ? ORDER BY last_seen DESC
-  `).all(userId, sqlNow());
+async function ownSessions(userId) {
+  return all('SELECT id, device, created_at, last_seen, expires_at FROM sessions WHERE user_id = ? AND expires_at >= ? ORDER BY last_seen DESC', [userId, sqlNow()]);
 }
 
-function revokeOtherSessions(userId, currentSid) {
-  const r = db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(userId, currentSid || '');
-  return Number(r.changes);
+async function revokeOtherSessions(userId, currentSid) {
+  const r = await run('DELETE FROM sessions WHERE user_id = ? AND id != ?', [userId, currentSid || '']);
+  return Number(r.rowCount);
 }
 
-function revokeAllSessions(userId) {
-  const r = db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
-  return Number(r.changes);
+async function revokeAllSessions(userId) {
+  const r = await run('DELETE FROM sessions WHERE user_id = ?', [userId]);
+  return Number(r.rowCount);
 }
 
 module.exports = {

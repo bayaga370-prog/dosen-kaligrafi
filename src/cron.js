@@ -10,11 +10,11 @@ function msUntilNextWibMidnight() {
 
 // Pengecekan berjalan tiap 00:00 WIB. Status akses juga dihitung dari tanggal
 // pada setiap permintaan, jadi tidak bergantung hanya pada cron ini.
-function scheduleExpiry() {
-  runExpiry();
+async function scheduleExpiry() {
+  await runExpiry();
   const delay = msUntilNextWibMidnight();
-  const timer = setTimeout(() => {
-    const changed = runExpiry();
+  const timer = setTimeout(async () => {
+    const changed = await runExpiry();
     console.log(`[expiry] ${new Date().toISOString()} - ${changed} akses kedaluwarsa`);
     scheduleExpiry();
   }, delay);

@@ -1,5 +1,5 @@
 const express = require('express');
-const { db } = require('../db');
+const { one, all, run } = require('../db');
 const shop = require('../shop');
 const {
   loginCustomer,
@@ -14,15 +14,20 @@ const { attemptKey, tooManyAttempts, recordFailure, clearAttempts } = require('.
 
 const router = express.Router();
 
-router.use((req, res, next) => {
+router.use(async (req, res, next) => {
   let token = shop.parseCookies(req.headers.cookie || '')[shop.TOKEN_COOKIE];
   if (!token || !/^[A-Za-z0-9_-]{16,}$/.test(token)) {
     token = randomToken(18);
     res.cookie(shop.TOKEN_COOKIE, token, shop.cookieOptions());
   }
   res.locals.shopToken = token;
-  const items = shop.cartFrom(req);
-  res.locals.cartCount = items.reduce((sum, item) => sum + item.q, 0);
+  try {
+    res.locals.cartCount = await shop.cartCount(token);
+  } catch (err) {
+    // Lencana keranjang tidak boleh mematikan halaman akun pembeli.
+    console.error('Keranjang tidak dapat dihitung:', err.message);
+    res.locals.cartCount = 0;
+  }
   next();
 });
 
@@ -44,7 +49,7 @@ function safeNext(value, fallback = '/saya') {
   return typeof value === 'string' && /^\/(?!\/)/.test(value) ? value : fallback;
 }
 
-function customerOrders(customerId, status = '') {
+async function customerOrders(customerId, status = '') {
   const params = [customerId];
   let sql = 'SELECT * FROM orders WHERE customer_id = ?';
   if (shop.STATUS[status]) {
@@ -52,21 +57,23 @@ function customerOrders(customerId, status = '') {
     params.push(status);
   }
   sql += ' ORDER BY created_at DESC, id DESC';
-  return db.prepare(sql).all(...params);
+  return all(sql, params);
 }
 
-function recommended(limit = 8) {
-  const picked = db.prepare(`
-    SELECT * FROM products WHERE is_active = 1 AND is_recommended = 1
-    ORDER BY urutan, id LIMIT ?
-  `).all(limit);
-  if (picked.length) return picked.map((item) => shop.productWithStock(item));
-  return db.prepare(`
-    SELECT * FROM products WHERE is_active = 1 ORDER BY is_featured DESC, urutan, id LIMIT ?
-  `).all(limit).map((item) => shop.productWithStock(item));
+async function recommended(limit = 8) {
+  const picked = await all('SELECT * FROM products WHERE is_active = 1 AND is_recommended = 1 ORDER BY urutan, id LIMIT ?', [limit]);
+  if (picked.length) {
+    const out = [];
+    for (const item of picked) out.push(await shop.productWithStock(item));
+    return out;
+  }
+  const rows = await all('SELECT * FROM products WHERE is_active = 1 ORDER BY is_featured DESC, urutan, id LIMIT ?', [limit]);
+  const out = [];
+  for (const item of rows) out.push(await shop.productWithStock(item));
+  return out;
 }
 
-router.get('/masuk', (req, res) => {
+router.get('/masuk', async (req, res) => {
   if (req.customer) return res.redirect('/saya');
   res.render('customer/login', {
     title: 'Masuk akun pembeli',
@@ -76,7 +83,7 @@ router.get('/masuk', (req, res) => {
   });
 });
 
-router.post('/masuk', (req, res) => {
+router.post('/masuk', async (req, res) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
   const next = safeNext(req.body.next);
@@ -92,18 +99,18 @@ router.post('/masuk', (req, res) => {
   if (tooManyAttempts(key)) return fail(429, 'Terlalu banyak percobaan. Tunggu 10 menit, lalu coba lagi.');
   if (!username || !password) return fail(400, 'Username dan password wajib diisi.');
 
-  const customer = verifyCustomerLogin(username, password);
+  const customer = await verifyCustomerLogin(username, password);
   if (!customer) {
     recordFailure(key);
     return fail(401, 'Username atau password tidak sesuai.');
   }
 
   clearAttempts(key);
-  loginCustomer(customer.id, req.get('user-agent') || '', res);
+  await loginCustomer(customer.id, req.get('user-agent') || '', res);
   res.redirect(next);
 });
 
-router.get('/daftar', (req, res) => {
+router.get('/daftar', async (req, res) => {
   if (req.customer) return res.redirect('/saya');
   res.render('customer/register', {
     title: 'Daftar akun pembeli',
@@ -112,7 +119,7 @@ router.get('/daftar', (req, res) => {
   });
 });
 
-router.post('/daftar', checkToken, (req, res) => {
+router.post('/daftar', checkToken, async (req, res, next) => {
   const username = String(req.body.username || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   const confirm = String(req.body.confirm_password || '');
@@ -127,7 +134,8 @@ router.post('/daftar', checkToken, (req, res) => {
   if (fullName.length < 2) errors.push('Nama lengkap wajib diisi.');
   if (whatsapp.replace(/\D/g, '').length < 8) errors.push('Nomor WhatsApp minimal 8 angka.');
   if (address.length < 10) errors.push('Alamat minimal 10 karakter.');
-  if (db.prepare('SELECT id FROM customers WHERE username = ?').get(username)) errors.push('Username sudah dipakai. Pilih username lain.');
+  const existingCust = await one('SELECT id FROM customers WHERE username = ?', [username]);
+  if (existingCust) errors.push('Username sudah dipakai. Pilih username lain.');
 
   if (errors.length) {
     return res.status(400).render('customer/register', {
@@ -137,53 +145,59 @@ router.post('/daftar', checkToken, (req, res) => {
     });
   }
 
-  const result = db.prepare(`
+  const result = await run(`
     INSERT INTO customers (username, password_hash, full_name, whatsapp, address)
     VALUES (?, ?, ?, ?, ?)
-  `).run(username, hashPassword(password), fullName, whatsapp, address);
-  loginCustomer(Number(result.lastInsertRowid), req.get('user-agent') || '', res);
+  `, [username, hashPassword(password), fullName, whatsapp, address]);
+  await loginCustomer(Number(result.lastInsertRowid), req.get('user-agent') || '', res);
   res.redirect('/saya?ok=' + encodeURIComponent('Akun dibuat. Selamat berbelanja.'));
 });
 
-router.post('/keluar', checkToken, (req, res) => {
+router.post('/keluar', checkToken, async (req, res) => {
   logoutCustomer(req, res);
   res.redirect('/?ok=' + encodeURIComponent('Anda sudah keluar dari akun pembeli.'));
 });
 
-router.get('/saya', requireCustomer, (req, res) => {
-  const orders = customerOrders(req.customer.id);
+router.get('/saya', requireCustomer, async (req, res, next) => {
+  const orders = await customerOrders(req.customer.id);
   const active = orders.filter((order) => shop.ACTIVE.includes(order.status));
-  const cart = shop.cartDetails(shop.cartFrom(req));
+  let cart;
+  try {
+    cart = await shop.cartDetails(await shop.cartItems(res.locals.shopToken));
+  } catch (err) {
+    return next(err);
+  }
   res.render('customer/dashboard', {
     title: 'Dashboard pembeli',
     orders,
     active,
     history: orders.filter((order) => !shop.ACTIVE.includes(order.status)).slice(0, 5),
     cart,
-    recommended: recommended(),
+    recommended: await recommended(),
   });
 });
 
-router.get('/saya/pesanan', requireCustomer, (req, res) => {
+router.get('/saya/pesanan', requireCustomer, async (req, res, next) => {
   const status = shop.STATUS[req.query.status] ? req.query.status : '';
+  const orders = await customerOrders(req.customer.id, status);
+  const countRows = await all('SELECT status, COUNT(*) AS c FROM orders WHERE customer_id = ? GROUP BY status', [req.customer.id]);
+  const counts = countRows.reduce((out, row) => ({ ...out, [row.status]: Number(row.c) }), {});
   res.render('customer/orders', {
     title: 'Riwayat pesanan',
-    orders: customerOrders(req.customer.id, status),
+    orders,
     status,
-    counts: db.prepare('SELECT status, COUNT(*) AS c FROM orders WHERE customer_id = ? GROUP BY status')
-      .all(req.customer.id)
-      .reduce((out, row) => ({ ...out, [row.status]: Number(row.c) }), {}),
+    counts,
   });
 });
 
-router.get('/saya/akun', requireCustomer, (req, res) => {
+router.get('/saya/akun', requireCustomer, async (req, res) => {
   res.render('customer/account', {
     title: 'Akun pembeli',
     error: typeof req.query.err === 'string' ? req.query.err : null,
   });
 });
 
-router.post('/saya/profil', checkToken, requireCustomer, (req, res) => {
+router.post('/saya/profil', checkToken, requireCustomer, async (req, res, next) => {
   const fullName = String(req.body.full_name || '').trim().slice(0, 80);
   const whatsapp = String(req.body.whatsapp || '').trim().slice(0, 20);
   const address = String(req.body.address || '').trim().slice(0, 300);
@@ -200,16 +214,15 @@ router.post('/saya/profil', checkToken, requireCustomer, (req, res) => {
     });
   }
 
-  db.prepare('UPDATE customers SET full_name = ?, whatsapp = ?, address = ? WHERE id = ?')
-    .run(fullName, whatsapp, address, req.customer.id);
+  await run('UPDATE customers SET full_name = ?, whatsapp = ?, address = ? WHERE id = ?', [fullName, whatsapp, address, req.customer.id]);
   res.redirect('/saya/akun?ok=' + encodeURIComponent('Profil dan alamat disimpan.'));
 });
 
-router.post('/saya/password', checkToken, requireCustomer, (req, res) => {
+router.post('/saya/password', checkToken, requireCustomer, async (req, res, next) => {
   const oldPassword = String(req.body.old_password || '');
   const newPassword = String(req.body.new_password || '');
   const confirm = String(req.body.confirm_password || '');
-  const row = db.prepare('SELECT * FROM customers WHERE id = ?').get(req.customer.id);
+  const row = await one('SELECT * FROM customers WHERE id = ?', [req.customer.id]);
   const errors = [];
 
   if (!verifyPassword(oldPassword, row.password_hash)) errors.push('Password saat ini tidak sesuai.');
@@ -224,7 +237,7 @@ router.post('/saya/password', checkToken, requireCustomer, (req, res) => {
     });
   }
 
-  db.prepare('UPDATE customers SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), req.customer.id);
+  await run('UPDATE customers SET password_hash = ? WHERE id = ?', [hashPassword(newPassword), req.customer.id]);
   revokeOtherCustomerSessions(req.customer.id, req.customerSessionId);
   res.redirect('/saya/akun?ok=' + encodeURIComponent('Password diperbarui.'));
 });

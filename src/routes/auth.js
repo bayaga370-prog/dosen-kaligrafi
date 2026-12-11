@@ -1,5 +1,5 @@
 const express = require('express');
-const { db } = require('../db');
+const { run } = require('../db');
 const {
   verifyLogin,
   loginUser,
@@ -25,10 +25,10 @@ router.get('/login', (req, res) => {
   });
 });
 
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
-  const next = typeof req.body.next === 'string' && /^\/(?!\/)/.test(req.body.next) ? req.body.next : '';
+  const next = typeof req.body.next === 'string' && /^\//.test(req.body.next) ? req.body.next : '';
   const key = attemptKey(req);
 
   const fail = (status, error) => res.status(status).render('login', {
@@ -45,21 +45,21 @@ router.post('/login', (req, res) => {
     return fail(400, 'Username dan password wajib diisi.');
   }
 
-  const user = verifyLogin(username, password);
+  const user = await verifyLogin(username, password);
   if (!user) {
     recordFailure(key);
     return fail(401, 'Username atau password tidak sesuai.');
   }
 
-  const result = loginUser(user.id, req, res);
+  const result = await loginUser(user.id, req, res);
   if (result.error) return fail(403, result.error);
 
   clearAttempts(key);
   res.redirect(next || (user.role === 'admin' ? '/admin' : '/dashboard'));
 });
 
-router.post('/logout', requireAuth, csrfProtect, (req, res) => {
-  db.prepare('DELETE FROM sessions WHERE id = ?').run(req.session.id);
+router.post('/logout', requireAuth, csrfProtect, async (req, res) => {
+  await run('DELETE FROM sessions WHERE id = ?', [req.session.id]);
   clearSessionCookie(res);
   res.redirect('/login?ok=' + encodeURIComponent('Anda sudah keluar.'));
 });

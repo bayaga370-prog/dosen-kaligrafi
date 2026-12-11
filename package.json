@@ -6,7 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "db:migrate": "node --env-file=.env scripts/db-migrate.mjs"
   },
   "engines": {
     "node": ">=22.13"
@@ -14,6 +15,7 @@
   "dependencies": {
     "ejs": "^3.1.10",
     "express": "^4.21.2",
-    "multer": "^2.0.2"
+    "multer": "^2.0.2",
+    "pg": "8.23.1"
   }
 }

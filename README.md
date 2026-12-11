@@ -1,6 +1,6 @@
 # Qalam Studio
 
-LMS kelas privat seni dan khat kaligrafi Arab. Aplikasi memakai Node.js, Express, EJS, dan SQLite bawaan Node.
+LMS kelas privat seni dan khat kaligrafi Arab. Aplikasi memakai Node.js, Express, EJS, dan PostgreSQL (pg).
 
 ## Menjalankan
 
@@ -15,7 +15,7 @@ Buka <http://localhost:3000>.
 
 `npm run dev` menjalankan server dengan reload otomatis.
 
-Saat pertama dijalankan, aplikasi membuat `data/qalam.db` dan folder `uploads/`. Keduanya berisi data demo. Hentikan server dengan `Ctrl+C`.
+Saat pertama dijalankan, aplikasi membuat skema dan data demo di PostgreSQL (melalui `DATABASE_URL`) serta folder `uploads/`. Hentikan server dengan `Ctrl+C`.
 
 ## Akun demo
 
@@ -34,7 +34,7 @@ Ganti semua password demo sebelum dipakai sungguhan.
 | Variabel | Default | Keterangan |
 | --- | --- | --- |
 | `PORT` | `3000` | Port HTTP |
-| `DB_PATH` | `data/qalam.db` | Lokasi file SQLite. Bisa path absolut |
+| `DATABASE_URL` | (wajib) | Connection string PostgreSQL, mis. `postgres://user:pass@host:5432/db?sslmode=require` |
 | `MAX_DEVICES` | `2` | Batas sesi aktif per akun |
 | `SESSION_DAYS` | `7` | Umur sesi login dalam hari |
 | `COOKIE_SECURE` | `0` | Set `1` hanya jika situs memakai HTTPS |
@@ -56,5 +56,5 @@ Masa aktif siswa dihitung dari tanggal pendaftaran. Pengecekan massal berjalan t
 - Jangan commit `.env` atau kunci. `.gitignore` sudah menutup `.env`, database, dan folder upload.
 - File unggahan disimpan di disk lokal. Batasi akses folder `uploads/` dan cadangkan bersama `data/`.
 - Pembaca PDF bersifat view-only di antarmuka, bukan DRM. Siswa yang berhak masih dapat meminta file aslinya.
-- SQLite cocok untuk satu proses. Jangan jalankan beberapa instance dengan file database yang sama.
+- PostgreSQL mendukung banyak koneksi; atur `DATABASE_URL` sesuai deployment.
 - Video demo adalah placeholder. Ganti dengan video kelas yang sebenarnya.

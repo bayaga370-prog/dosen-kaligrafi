@@ -4,4 +4,5 @@ data/*.db-*
 uploads/*
 !uploads/.gitkeep
 .env
+.env*.local
 .DS_Store
