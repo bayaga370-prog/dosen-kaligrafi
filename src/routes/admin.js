@@ -22,7 +22,7 @@ function notFound(res) {
 async function studentsPageData() {
   const students = await all(`
     SELECT id, username, full_name, created_at, must_change_password
-    FROM users WHERE role = 'student' ORDER BY full_name COLLATE NOCASE
+    FROM users WHERE role = 'student' ORDER BY LOWER(full_name)
   `);
   const enrollments = await all(`
     SELECT e.*, c.nama_kelas, c.level FROM enrollments e JOIN classes c ON c.id = e.class_id
@@ -217,10 +217,15 @@ router.get('/kelas', async (req, res) => {
   });
 });
 
+function parsePrice(value) {
+  return Math.max(0, Math.min(500000000, Math.round(Number(value) || 0)));
+}
+
 router.post('/kelas', csrfProtect, async (req, res) => {
   const nama = String(req.body.nama_kelas || '').trim().slice(0, 80);
   const deskripsi = String(req.body.deskripsi || '').trim().slice(0, 500);
   const level = String(req.body.level || 'Dasar').trim().slice(0, 30);
+  const harga = parsePrice(req.body.harga);
   if (nama.length < 3) {
     const classes = await all(`
       SELECT c.*, (SELECT COUNT(*) FROM lessons l WHERE l.class_id = c.id) AS lesson_count,
@@ -230,11 +235,11 @@ router.post('/kelas', csrfProtect, async (req, res) => {
     return res.status(400).render('admin/classes', {
       title: 'Kelas & materi', active: 'admin-classes', classes,
       errors: ['Nama kelas minimal 3 karakter.'],
-      form: { nama_kelas: nama, deskripsi, level },
+      form: { nama_kelas: nama, deskripsi, level, harga },
     });
   }
   const urutan = Number((await one('SELECT COALESCE(MAX(urutan), 0) + 1 AS n FROM classes')).n);
-  const result = await run('INSERT INTO classes (nama_kelas, deskripsi, level, urutan) VALUES (?, ?, ?, ?)', [nama, deskripsi, level, urutan]);
+  const result = await run('INSERT INTO classes (nama_kelas, deskripsi, level, harga, urutan) VALUES (?, ?, ?, ?, ?)', [nama, deskripsi, level, harga, urutan]);
   res.redirect('/admin/kelas/' + Number(result.lastInsertRowid) + '?ok=' + encodeURIComponent('Kelas dibuat.'));
 });
 
@@ -247,11 +252,11 @@ router.get('/kelas/:id', async (req, res) => {
       (SELECT COUNT(*) FROM comments c WHERE c.lesson_id = l.id) AS comment_count
     FROM lessons l WHERE l.class_id = ? ORDER BY l.urutan, l.id
   `, [cls.id]);
-  const students = await all(`
+  const students = (await all(`
     SELECT u.id, u.full_name, u.username, e.id AS enrollment_id, e.start_date, e.end_date, e.status
     FROM enrollments e JOIN users u ON u.id = e.user_id
-    WHERE e.class_id = ? ORDER BY u.full_name COLLATE NOCASE
-  `, [cls.id]).map((s) => ({ ...s, state: enrollmentState(s) }));
+    WHERE e.class_id = ? ORDER BY LOWER(u.full_name)
+  `, [cls.id])).map((s) => ({ ...s, state: enrollmentState(s) }));
   res.render('admin/class-edit', {
     title: cls.nama_kelas,
     active: 'admin-classes',
@@ -269,10 +274,11 @@ router.post('/kelas/:id', csrfProtect, async (req, res) => {
   const nama = String(req.body.nama_kelas || '').trim().slice(0, 80);
   const deskripsi = String(req.body.deskripsi || '').trim().slice(0, 500);
   const level = String(req.body.level || 'Dasar').trim().slice(0, 30);
+  const harga = parsePrice(req.body.harga);
   if (nama.length < 3) {
     return res.redirect(`/admin/kelas/${cls.id}?err=` + encodeURIComponent('Nama kelas minimal 3 karakter.'));
   }
-  await run('UPDATE classes SET nama_kelas = ?, deskripsi = ?, level = ? WHERE id = ?', [nama, deskripsi, level, cls.id]);
+  await run('UPDATE classes SET nama_kelas = ?, deskripsi = ?, level = ?, harga = ? WHERE id = ?', [nama, deskripsi, level, harga, cls.id]);
   res.redirect(`/admin/kelas/${cls.id}?ok=` + encodeURIComponent('Info kelas disimpan.'));
 });
 

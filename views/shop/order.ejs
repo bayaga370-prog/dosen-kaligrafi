@@ -1,6 +1,7 @@
 <%- include('../partials/public-head') %>
 <%
   const info = shopStatus(order.status);
+  const isClass = order.tipe === 'kelas';
   const steps = [
     { key: 'menunggu_ongkir', label: 'Pesanan masuk' },
     { key: 'menunggu_bayar', label: 'Menunggu pembayaran' },
@@ -12,6 +13,18 @@
   const stepIndex = steps.findIndex((step) => step.key === order.status);
   const waText = encodeURIComponent('Halo, saya ingin menanyakan pesanan ' + order.kode);
   const waLink = settings.wa ? 'https://wa.me/' + String(settings.wa).replace(/\D/g, '') + '?text=' + waText : '';
+  const classWaText = encodeURIComponent(
+    'Halo Qalam Studio, saya ingin konfirmasi pembelian kelas.\n\n' +
+    'Kode pesanan: ' + order.kode + '\n' +
+    'Kelas: ' + (order.class_nama || '—') + '\n' +
+    'Total: ' + rupiah(order.total) + '\n' +
+    'Nama: ' + order.nama + '\n' +
+    'WhatsApp: ' + order.whatsapp + '\n' +
+    (order.email ? 'Email: ' + order.email + '\n' : '') +
+    (order.catatan ? 'Catatan: ' + order.catatan + '\n' : '') +
+    '\nMohon konfirmasi pembayaran dan aktifkan akses kelas. Terima kasih.'
+  );
+  const classWaLink = settings.wa ? 'https://wa.me/' + String(settings.wa).replace(/\D/g, '') + '?text=' + classWaText : '';
 %>
 
 <div class="page-head shop-head">
@@ -29,7 +42,7 @@
 
 <div class="order-layout">
   <div class="order-main">
-    <% if (order.status !== 'batal' && stepIndex >= 0) { %>
+    <% if (!isClass && order.status !== 'batal' && stepIndex >= 0) { %>
       <div class="card card-pad order-steps">
         <% steps.forEach((step, i) => { %>
           <div class="order-step <%= i <= stepIndex ? 'is-done' : '' %>">
@@ -42,27 +55,42 @@
 
     <section class="card">
       <header class="card-head">
-        <div><span class="eyebrow">Rincian</span><h2>Produk pesanan</h2></div>
-        <span class="muted small"><%= items.reduce((sum, item) => sum + item.jumlah, 0) %> item</span>
+        <div><span class="eyebrow">Rincian</span><h2><%= isClass ? 'Kelas pesanan' : 'Produk pesanan' %></h2></div>
+        <% if (!isClass) { %><span class="muted small"><%= items.reduce((sum, item) => sum + item.jumlah, 0) %> item</span><% } %>
       </header>
-      <div class="order-items">
-        <% items.forEach((item) => { %>
+      <% if (isClass) { %>
+        <div class="order-items">
           <div class="order-item">
             <div>
-              <strong><%= item.nama_produk %></strong>
-              <% if (item.nama_varian) { %><span class="muted small">Varian: <%= item.nama_varian %></span><% } %>
-              <span class="muted small"><%= item.jumlah %> × <%= rupiah(item.harga) %></span>
+              <strong><%= order.class_nama || 'Kelas' %></strong>
+              <% if (order.class_level) { %><span class="muted small">Tingkat <%= order.class_level %></span><% } %>
+              <% if (order.class_deskripsi) { %><span class="muted small"><%= truncate(order.class_deskripsi, 160) %></span><% } %>
             </div>
-            <strong><%= rupiah(item.subtotal) %></strong>
+            <strong><%= rupiah(order.total) %></strong>
           </div>
-        <% }) %>
-      </div>
+        </div>
+      <% } else { %>
+        <div class="order-items">
+          <% items.forEach((item) => { %>
+            <div class="order-item">
+              <div>
+                <strong><%= item.nama_produk %></strong>
+                <% if (item.nama_varian) { %><span class="muted small">Varian: <%= item.nama_varian %></span><% } %>
+                <span class="muted small"><%= item.jumlah %> × <%= rupiah(item.harga) %></span>
+              </div>
+              <strong><%= rupiah(item.subtotal) %></strong>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
       <div class="order-totals">
         <div class="sum-row"><span>Subtotal</span><strong><%= rupiah(order.subtotal) %></strong></div>
-        <div class="sum-row">
-          <span>Ongkir</span>
-          <% if (order.ongkir) { %><strong><%= rupiah(order.ongkir) %></strong><% } else { %><span class="muted">Menunggu</span><% } %>
-        </div>
+        <% if (!isClass) { %>
+          <div class="sum-row">
+            <span>Ongkir</span>
+            <% if (order.ongkir) { %><strong><%= rupiah(order.ongkir) %></strong><% } else { %><span class="muted">Menunggu</span><% } %>
+          </div>
+        <% } %>
         <div class="sum-row sum-total"><span>Total</span><strong><%= rupiah(order.total) %></strong></div>
       </div>
     </section>
@@ -72,7 +100,20 @@
       <h2><%= info.label %></h2>
       <p class="muted"><%= info.note %></p>
 
-      <% if (order.status === 'menunggu_ongkir') { %>
+      <% if (isClass) { %>
+        <div class="pay-note">
+          <strong><%= settings.bank_name || 'Transfer bank' %> · <%= settings.bank_account || '' %></strong>
+          <span>Atas nama <%= settings.bank_holder || '' %></span>
+          <p><%= settings.pay_note || '' %></p>
+          <span class="pay-amount">Total: <%= rupiah(order.total) %></span>
+        </div>
+        <% if (classWaLink) { %>
+          <a class="btn btn-primary btn-block" id="wa-confirm" href="<%= classWaLink %>" target="_blank" rel="noopener"><%- icon('message', 17) %> Konfirmasi lewat WhatsApp</a>
+          <p class="muted small">Pesan sudah terisi ringkasan pesanan: kode, kelas, total, nama, dan nomor WhatsApp Anda.</p>
+        <% } else { %>
+          <p class="muted small">Nomor WhatsApp toko belum diatur. Hubungi pengajar untuk konfirmasi.</p>
+        <% } %>
+      <% } else if (order.status === 'menunggu_ongkir') { %>
         <div class="pay-note">
           <strong>Ongkir sedang dihitung</strong>
           <p>Pengajar akan mengisi biaya kirim. Buka halaman ini lagi beberapa saat untuk melihat total dan cara membayar.</p>
@@ -129,7 +170,7 @@
       <h3><%= order.nama %></h3>
       <p class="muted small"><%= order.whatsapp %><% if (order.email) { %> · <%= order.email %><% } %></p>
       <p class="muted small">
-        <%= order.metode === 'ambil' ? 'Ambil di studio' : 'Dikirim ke alamat' %>
+        <%= isClass ? 'Pembelian kelas' : (order.metode === 'ambil' ? 'Ambil di studio' : 'Dikirim ke alamat') %>
         <% if (order.alamat) { %><br><%= order.alamat %><% } %>
       </p>
       <% if (order.catatan) { %><p class="muted small">Catatan: <%= order.catatan %></p><% } %>
@@ -145,5 +186,14 @@
     </section>
   </aside>
 </div>
+
+<% if (autoWa && classWaLink) { %>
+<script>
+  window.addEventListener('load', function () {
+    var link = document.getElementById('wa-confirm');
+    if (link) window.open(link.href, '_blank');
+  });
+</script>
+<% } %>
 
 <%- include('../partials/public-foot', { settings }) %>

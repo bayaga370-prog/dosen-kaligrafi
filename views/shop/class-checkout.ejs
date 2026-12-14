@@ -1,0 +1,60 @@
+<%- include('../partials/public-head') %>
+
+<div class="page-head shop-head">
+  <div>
+    <span class="eyebrow">Checkout kelas</span>
+    <h1><%= classInfo.nama_kelas %></h1>
+    <p class="lede">Isi data Anda. Setelah checkout, kirim konfirmasi otomatis lewat WhatsApp beserta ringkasan pesanan.</p>
+  </div>
+  <a class="btn btn-ghost" href="/toko#kelas">Kembali ke toko</a>
+</div>
+
+<% if (error) { %>
+  <div class="alert alert-err" role="alert"><%- icon('alert', 20) %><span><%= error %></span></div>
+<% } %>
+
+<div class="checkout-layout">
+  <form class="card card-pad form-stack" method="post" action="/toko/kelas/<%= classInfo.id %>/beli">
+    <input type="hidden" name="_t" value="<%= shopToken %>">
+    <div class="form-grid">
+      <label class="field">
+        <span class="field-label">Nama lengkap</span>
+        <input type="text" name="nama" value="<%= form.nama || '' %>" required maxlength="80" placeholder="Nama lengkap">
+      </label>
+      <label class="field">
+        <span class="field-label">Nomor WhatsApp</span>
+        <input type="text" name="whatsapp" value="<%= form.whatsapp || '' %>" required maxlength="20" placeholder="08xxxxxxxxxx">
+      </label>
+    </div>
+    <label class="field">
+      <span class="field-label">Email (opsional)</span>
+      <input type="text" name="email" value="<%= form.email || '' %>" maxlength="120" placeholder="nama@email.com">
+    </label>
+    <label class="field">
+      <span class="field-label">Catatan untuk pengajar (opsional)</span>
+      <textarea name="catatan" rows="2" maxlength="500" placeholder="Contoh: ingin mulai pekan depan"><%= form.catatan || '' %></textarea>
+    </label>
+
+    <button class="btn btn-primary btn-lg" type="submit">Checkout kelas <%- icon('arrowRight', 18) %></button>
+    <p class="muted small">Pembayaran dikonfirmasi lewat WhatsApp. Pengajar akan mengaktifkan akses kelas setelah pembayaran diterima.</p>
+  </form>
+
+  <aside class="card card-pad checkout-summary">
+    <span class="eyebrow">Ringkasan kelas</span>
+    <ul class="checkout-items">
+      <li>
+        <span><%= classInfo.nama_kelas %> · <%= classInfo.level %></span>
+        <strong><%= rupiah(classInfo.harga) %></strong>
+      </li>
+    </ul>
+    <div class="sum-row"><span>Subtotal</span><strong><%= rupiah(classInfo.harga) %></strong></div>
+    <div class="sum-row sum-total"><span>Total</span><strong><%= rupiah(classInfo.harga) %></strong></div>
+    <div class="pay-note">
+      <strong><%= settings.bank_name || 'Transfer bank' %></strong>
+      <span><%= settings.bank_account || '' %> · <%= settings.bank_holder || '' %></span>
+      <p><%= settings.pay_note || '' %></p>
+    </div>
+  </aside>
+</div>
+
+<%- include('../partials/public-foot', { settings }) %>

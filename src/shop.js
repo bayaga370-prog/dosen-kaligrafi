@@ -166,7 +166,11 @@ async function uniqueOrderCode() {
 }
 
 async function orderByCode(kode) {
-  return one('SELECT * FROM orders WHERE kode = ?', [String(kode || '').toUpperCase()]);
+  return one(`
+    SELECT o.*, c.nama_kelas AS class_nama, c.level AS class_level, c.deskripsi AS class_deskripsi
+    FROM orders o LEFT JOIN classes c ON c.id = o.class_id
+    WHERE o.kode = ?
+  `, [String(kode || '').toUpperCase()]);
 }
 
 async function orderItems(orderId) {

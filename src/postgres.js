@@ -9,10 +9,11 @@ function getPool() {
     throw new Error('DATABASE_URL belum diatur. Isi variabel ini di berkas .env.');
   }
 
+  const isLocal = /(^|@)(localhost|127\.0\.0\.1)(:|\/|$)/.test(connectionString);
   const pool = new Pool({
     connectionString,
     max: 10,
-    ssl: { rejectUnauthorized: false },
+    ssl: isLocal ? false : { rejectUnauthorized: false },
   });
   pool.on('error', (err) => {
     console.error('Koneksi Postgres bermasalah:', err.message);

@@ -1,5 +1,5 @@
 const express = require('express');
-const { one, all, run } = require('../db');
+const { one, all, run, transaction } = require('../db');
 const shop = require('../shop');
 const { proofUpload, mediaUrl, removeFiles } = require('../uploads');
 const { randomToken } = require('../helpers');
@@ -88,7 +88,7 @@ router.get('/toko', async (req, res, next) => {
     params.push(kategori);
   }
   if (cari) {
-    sql += ' AND (nama LIKE ? OR deskripsi LIKE ?)';
+    sql += ' AND (nama ILIKE ? OR deskripsi ILIKE ?)';
     params.push(`%${cari}%`, `%${cari}%`);
   }
   sql += ' ORDER BY urutan ASC, id ASC';
@@ -97,13 +97,67 @@ router.get('/toko', async (req, res, next) => {
   for (const product of productRows) products.push(await shop.productWithStock(product));
   const kategoriRows = await all('SELECT DISTINCT kategori FROM products WHERE is_active = 1 ORDER BY kategori');
   const kategoriList = kategoriRows.map((row) => row.kategori);
+  const classes = await all('SELECT * FROM classes ORDER BY urutan, id');
   res.render('shop/catalog', {
     title: 'Toko',
     products,
+    classes,
     kategoriList,
     kategori,
     cari,
   });
+});
+
+router.get('/toko/kelas/:id/beli', async (req, res) => {
+  const cls = await one('SELECT * FROM classes WHERE id = ?', [req.params.id]);
+  if (!cls) return notFound(res);
+  const settings = await shop.settings();
+  res.render('shop/class-checkout', {
+    title: 'Checkout kelas ' + cls.nama_kelas,
+    classInfo: cls,
+    settings,
+    error: typeof req.query.err === 'string' ? req.query.err : null,
+    form: req.customer
+      ? { nama: req.customer.full_name, whatsapp: req.customer.whatsapp, email: '' }
+      : {},
+  });
+});
+
+router.post('/toko/kelas/:id/beli', checkToken, async (req, res, next) => {
+  const cls = await one('SELECT * FROM classes WHERE id = ?', [req.params.id]);
+  if (!cls) return notFound(res);
+  const settings = await shop.settings();
+  const nama = String(req.body.nama || '').trim().slice(0, 80);
+  const whatsapp = String(req.body.whatsapp || '').trim().slice(0, 20);
+  const email = String(req.body.email || '').trim().slice(0, 120);
+  const catatan = String(req.body.catatan || '').trim().slice(0, 500);
+  const errors = [];
+
+  if (nama.length < 2) errors.push('Nama lengkap wajib diisi.');
+  if (whatsapp.replace(/\D/g, '').length < 8) errors.push('Nomor WhatsApp minimal 8 angka.');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Alamat email tidak valid.');
+  if (Number(cls.harga) <= 0) errors.push('Harga kelas belum diatur. Hubungi pengajar.');
+
+  if (errors.length) {
+    return res.status(400).render('shop/class-checkout', {
+      title: 'Checkout kelas ' + cls.nama_kelas,
+      classInfo: cls,
+      settings,
+      error: errors[0],
+      form: { nama, whatsapp, email, catatan },
+    });
+  }
+
+  const kode = await shop.uniqueOrderCode();
+  await transaction(async (exec) => {
+    await exec(`
+      INSERT INTO orders (kode, customer_id, nama, whatsapp, email, alamat, catatan, metode, subtotal, ongkir, total, status, tipe, class_id)
+      VALUES (?, ?, ?, ?, ?, '', ?, 'ambil', ?, 0, ?, 'menunggu_bayar', 'kelas', ?)
+    `, [kode, req.customer ? req.customer.id : null, nama, whatsapp, email, catatan, Number(cls.harga), Number(cls.harga), cls.id]);
+  });
+
+  res.cookie('shop_order', kode, shop.cookieOptions());
+  res.redirect(`/pesanan/${kode}?wa=1&ok=` + encodeURIComponent('Pesanan kelas dibuat. Kirim konfirmasi lewat WhatsApp.'));
 });
 
 router.get('/toko/:slug', async (req, res, next) => {
@@ -247,11 +301,10 @@ router.post('/checkout', checkToken, async (req, res, next) => {
   }
 
   const kode = await shop.uniqueOrderCode();
-  await run('BEGIN');
-  try {
-    const result = await run(`
-      INSERT INTO orders (kode, customer_id, nama, whatsapp, email, alamat, catatan, metode, subtotal, ongkir, total, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'menunggu_ongkir')
+  await transaction(async (exec) => {
+    const result = await exec(`
+      INSERT INTO orders (kode, customer_id, nama, whatsapp, email, alamat, catatan, metode, subtotal, ongkir, total, status, tipe)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'menunggu_ongkir', 'produk')
     `, [
       kode,
       req.customer ? req.customer.id : null,
@@ -266,16 +319,12 @@ router.post('/checkout', checkToken, async (req, res, next) => {
     ]);
     const orderId = Number(result.lastInsertRowid);
     for (const row of cart.rows) {
-      await run(`
+      await exec(`
         INSERT INTO order_items (order_id, product_id, variant_id, nama_produk, nama_varian, harga, jumlah, subtotal)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `, [orderId, row.product.id, row.variant ? row.variant.id : null, row.product.nama, row.variant ? row.variant.nama : null, row.harga, row.jumlah, row.subtotal]);
     }
-    await run('COMMIT');
-  } catch (err) {
-    await run('ROLLBACK');
-    throw err;
-  }
+  });
 
   await shop.saveCart(token, []).catch((err) => {
     console.error('Keranjang tidak dapat dikosongkan:', err.message);
@@ -294,6 +343,7 @@ router.get('/pesanan/:kode', async (req, res, next) => {
     order,
     items: await shop.orderItems(order.id),
     settings: await shop.settings(),
+    autoWa: order.tipe === 'kelas' && req.query.wa === '1',
     error: typeof req.query.err === 'string' ? req.query.err : null,
   });
 });

@@ -64,6 +64,12 @@
         <span class="badge badge-gold"><%= item.level %></span>
         <h3><%= item.nama_kelas %></h3>
         <p><%= truncate(item.deskripsi, 120) %></p>
+        <div class="pcard-foot">
+          <strong><%= Number(item.harga) > 0 ? rupiah(item.harga) : 'Harga menyusul' %></strong>
+          <% if (Number(item.harga) > 0) { %>
+            <a class="btn btn-ghost btn-sm" href="/toko/kelas/<%= item.id %>/beli">Beli kelas <%- icon('arrowRight', 15) %></a>
+          <% } %>
+        </div>
       </article>
     <% }) %>
   </div>

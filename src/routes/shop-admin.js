@@ -1,5 +1,5 @@
 const express = require('express');
-const { one, all, run } = require('../db');
+const { one, all, run, transaction } = require('../db');
 const shop = require('../shop');
 const { requireAdmin, csrfProtect } = require('../auth');
 const { productUpload, mediaUrl, removeFiles } = require('../uploads');
@@ -104,7 +104,7 @@ router.get('/produk/:id', async (req, res) => {
     active: 'shop-products',
     product: await shop.productWithStock(product),
     media: await shop.productPhotos(product.id),
-    categories: await all('SELECT DISTINCT kategori FROM products ORDER BY kategori').map((row) => row.kategori),
+    categories: (await all('SELECT DISTINCT kategori FROM products ORDER BY kategori')).map((row) => row.kategori),
   });
 });
 
@@ -259,7 +259,7 @@ router.get('/pesanan', async (req, res) => {
     params.push(status);
   }
   if (cari) {
-    sql += ' AND (kode LIKE ? OR nama LIKE ? OR whatsapp LIKE ?)';
+    sql += ' AND (kode ILIKE ? OR nama ILIKE ? OR whatsapp ILIKE ?)';
     params.push(`%${cari}%`, `%${cari}%`, `%${cari}%`);
   }
   sql += ' ORDER BY CASE status WHEN \'menunggu_verifikasi\' THEN 0 WHEN \'menunggu_ongkir\' THEN 1 WHEN \'menunggu_bayar\' THEN 2 ELSE 3 END, created_at DESC, id DESC';
@@ -277,10 +277,12 @@ router.get('/pesanan', async (req, res) => {
 router.get('/pesanan/:id', async (req, res) => {
   const order = await one('SELECT * FROM orders WHERE id = ?', [req.params.id]);
   if (!order) return notFound(res);
+  const classInfo = order.class_id ? await one('SELECT * FROM classes WHERE id = ?', [order.class_id]) : null;
   res.render('toko-admin/order', {
     title: 'Pesanan ' + order.kode,
     active: 'shop-orders',
     order,
+    classInfo,
     items: await all('SELECT * FROM order_items WHERE order_id = ? ORDER BY id', [order.id]),
     error: typeof req.query.err === 'string' ? req.query.err : null,
   });
@@ -323,21 +325,16 @@ router.post('/pesanan/:id/status', csrfProtect, async (req, res) => {
         return fail(`Stok ${item.nama_produk} tidak cukup untuk pesanan ini.`);
       }
     }
-    await run('BEGIN');
-    try {
+    await transaction(async (exec) => {
       for (const item of items) {
         if (item.variant_id) {
-          await run('UPDATE product_variants SET stok = MAX(0, stok - ?) WHERE id = ?', [item.jumlah, item.variant_id]);
+          await exec('UPDATE product_variants SET stok = GREATEST(0, stok - ?) WHERE id = ?', [item.jumlah, item.variant_id]);
         } else if (item.product_id) {
-          await run('UPDATE products SET stok = MAX(0, stok - ?) WHERE id = ?', [item.jumlah, item.product_id]);
+          await exec('UPDATE products SET stok = GREATEST(0, stok - ?) WHERE id = ?', [item.jumlah, item.product_id]);
         }
       }
-      await run("UPDATE orders SET status = 'diproses', updated_at = to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') WHERE id = ?", [order.id]);
-      await run('COMMIT');
-    } catch (err) {
-      await run('ROLLBACK');
-      throw err;
-    }
+      await exec("UPDATE orders SET status = 'diproses', updated_at = to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') WHERE id = ?", [order.id]);
+    });
     return res.redirect(`/toko-admin/pesanan/${order.id}?ok=` + encodeURIComponent('Pembayaran diverifikasi. Pesanan diproses.'));
   }
 

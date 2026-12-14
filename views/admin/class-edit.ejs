@@ -40,6 +40,11 @@
             <% }) %>
           </select>
         </label>
+        <label class="field">
+          <span class="field-label">Harga kelas (Rp)</span>
+          <input type="number" name="harga" min="0" step="1000" value="<%= classInfo.harga || 0 %>">
+          <span class="hint">Harga tampil di card toko.</span>
+        </label>
       </div>
       <label class="field">
         <span class="field-label">Deskripsi</span>

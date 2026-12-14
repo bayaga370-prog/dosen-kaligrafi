@@ -26,6 +26,42 @@
   <% if (cari || kategori) { %><a class="btn btn-ghost" href="/toko">Reset</a><% } %>
 </form>
 
+<section class="site-section" id="kelas">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Kelas privat</span>
+      <h2>Belajar langsung dari pengajar</h2>
+    </div>
+  </div>
+  <% if (!classes.length) { %>
+    <div class="empty card">
+      <%- icon('layers', 30) %>
+      <h3>Belum ada kelas</h3>
+      <p>Kelas akan tampil di sini setelah pengajar menambahkannya.</p>
+    </div>
+  <% } else { %>
+    <div class="class-strip">
+      <% classes.forEach((item) => { %>
+        <article class="class-tile">
+          <span class="badge badge-gold"><%= item.level %></span>
+          <h3><%= item.nama_kelas %></h3>
+          <p><%= truncate(item.deskripsi, 120) %></p>
+          <div class="pcard-foot">
+            <strong><%= Number(item.harga) > 0 ? rupiah(item.harga) : 'Harga belum diatur' %></strong>
+            <% if (Number(item.harga) > 0) { %>
+              <a class="btn btn-primary btn-sm" href="/toko/kelas/<%= item.id %>/beli">Beli kelas <%- icon('arrowRight', 15) %></a>
+            <% } else { %>
+              <a class="btn btn-ghost btn-sm" href="/lacak">Hubungi pengajar</a>
+            <% } %>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<h2 class="section-title-line">Produk toko</h2>
+
 <% if (!products.length) { %>
   <div class="empty card">
     <%- icon('store', 30) %>

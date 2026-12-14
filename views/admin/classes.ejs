@@ -39,10 +39,17 @@
         <button class="btn btn-primary" type="submit"><%- icon('plus', 16) %> Buat kelas</button>
       </div>
     </div>
-    <label class="field">
-      <span class="field-label">Deskripsi singkat</span>
-      <input type="text" name="deskripsi" maxlength="500" value="<%= form.deskripsi || '' %>" placeholder="Fokus kelas, alat, dan hasil yang diharapkan">
-    </label>
+    <div class="form-grid">
+      <label class="field">
+        <span class="field-label">Deskripsi singkat</span>
+        <input type="text" name="deskripsi" maxlength="500" value="<%= form.deskripsi || '' %>" placeholder="Fokus kelas, alat, dan hasil yang diharapkan">
+      </label>
+      <label class="field">
+        <span class="field-label">Harga kelas (Rp)</span>
+        <input type="number" name="harga" min="0" step="1000" value="<%= form.harga || 0 %>" placeholder="450000">
+        <span class="hint">Harga tampil di card toko. Isi 0 bila belum dijual.</span>
+      </label>
+    </div>
   </form>
 </section>
 
@@ -64,7 +71,7 @@
     <div class="table-wrap">
       <table class="data">
         <thead>
-          <tr><th>Kelas</th><th>Tingkat</th><th>Materi</th><th>Siswa</th><th></th></tr>
+          <tr><th>Kelas</th><th>Tingkat</th><th>Harga</th><th>Materi</th><th>Siswa</th><th></th></tr>
         </thead>
         <tbody>
           <% classes.forEach((c) => { %>
@@ -74,6 +81,7 @@
                 <span class="cell-sub"><%= truncate(c.deskripsi, 80) %></span>
               </td>
               <td><span class="badge badge-muted"><%= c.level %></span></td>
+              <td class="nowrap"><%= Number(c.harga) > 0 ? rupiah(c.harga) : 'Belum diatur' %></td>
               <td><%= c.lesson_count %></td>
               <td><%= c.student_count %></td>
               <td class="ta-right"><a class="btn btn-soft btn-sm" href="/admin/kelas/<%= c.id %>">Kelola</a></td>

@@ -19,7 +19,7 @@ const { query, one, all, run, transaction } = pg;
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, username TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('admin','student')), full_name TEXT NOT NULL, must_change_password INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')));
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (LOWER(username));
-CREATE TABLE IF NOT EXISTS classes (id SERIAL PRIMARY KEY, nama_kelas TEXT NOT NULL, deskripsi TEXT NOT NULL DEFAULT '', level TEXT NOT NULL DEFAULT 'Dasar', urutan INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')));
+CREATE TABLE IF NOT EXISTS classes (id SERIAL PRIMARY KEY, nama_kelas TEXT NOT NULL, deskripsi TEXT NOT NULL DEFAULT '', level TEXT NOT NULL DEFAULT 'Dasar', harga INTEGER NOT NULL DEFAULT 0, urutan INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')));
 CREATE TABLE IF NOT EXISTS enrollments (id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE, start_date TEXT NOT NULL, end_date TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','EXPIRED')), created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')), UNIQUE (user_id, class_id));
 CREATE TABLE IF NOT EXISTS lessons (id SERIAL PRIMARY KEY, class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE, judul TEXT NOT NULL, ringkasan TEXT NOT NULL DEFAULT '', konten_teks TEXT NOT NULL DEFAULT '', video_url TEXT, pdf_url TEXT, urutan INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')));
 CREATE TABLE IF NOT EXISTS assessments (id SERIAL PRIMARY KEY, lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE, tipe TEXT NOT NULL CHECK (tipe IN ('theory','practice')), judul TEXT NOT NULL, instruksi TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')));
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS site_settings (key TEXT PRIMARY KEY, value TEXT NOT N
 CREATE TABLE IF NOT EXISTS products (id SERIAL PRIMARY KEY, slug TEXT NOT NULL UNIQUE, nama TEXT NOT NULL, deskripsi TEXT NOT NULL DEFAULT '', harga INTEGER NOT NULL DEFAULT 0, stok INTEGER NOT NULL DEFAULT 0, kategori TEXT NOT NULL DEFAULT 'Lainnya', foto_url TEXT, video_url TEXT, is_featured INTEGER NOT NULL DEFAULT 0, is_recommended INTEGER NOT NULL DEFAULT 0, is_active INTEGER NOT NULL DEFAULT 1, urutan INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')));
 CREATE TABLE IF NOT EXISTS product_variants (id SERIAL PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE, nama TEXT NOT NULL, harga INTEGER NOT NULL DEFAULT 0, stok INTEGER NOT NULL DEFAULT 0, urutan INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS product_media (id SERIAL PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE, url TEXT NOT NULL, tipe TEXT NOT NULL DEFAULT 'image' CHECK (tipe IN ('image','video')), urutan INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS orders (id SERIAL PRIMARY KEY, kode TEXT NOT NULL UNIQUE, customer_id INTEGER, nama TEXT NOT NULL, whatsapp TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', alamat TEXT NOT NULL DEFAULT '', catatan TEXT NOT NULL DEFAULT '', metode TEXT NOT NULL DEFAULT 'kirim' CHECK (metode IN ('kirim','ambil')), subtotal INTEGER NOT NULL DEFAULT 0, ongkir INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'menunggu_ongkir', bukti_url TEXT, admin_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')), updated_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')));
+CREATE TABLE IF NOT EXISTS orders (id SERIAL PRIMARY KEY, kode TEXT NOT NULL UNIQUE, customer_id INTEGER, nama TEXT NOT NULL, whatsapp TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', alamat TEXT NOT NULL DEFAULT '', catatan TEXT NOT NULL DEFAULT '', metode TEXT NOT NULL DEFAULT 'kirim' CHECK (metode IN ('kirim','ambil')), subtotal INTEGER NOT NULL DEFAULT 0, ongkir INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'menunggu_ongkir', tipe TEXT NOT NULL DEFAULT 'produk', class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL, bukti_url TEXT, admin_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')), updated_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')));
 CREATE TABLE IF NOT EXISTS order_items (id SERIAL PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE, product_id INTEGER REFERENCES products(id) ON DELETE SET NULL, variant_id INTEGER REFERENCES product_variants(id) ON DELETE SET NULL, nama_produk TEXT NOT NULL, nama_varian TEXT, harga INTEGER NOT NULL DEFAULT 0, jumlah INTEGER NOT NULL DEFAULT 1, subtotal INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS customers (id SERIAL PRIMARY KEY, username TEXT NOT NULL, password_hash TEXT NOT NULL, full_name TEXT NOT NULL, whatsapp TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')));
 CREATE UNIQUE INDEX IF NOT EXISTS customers_username_lower_idx ON customers (LOWER(username));
@@ -54,6 +54,9 @@ CREATE INDEX IF NOT EXISTS idx_comments_lesson ON comments(lesson_id, created_at
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_customer_sessions ON customer_sessions(customer_id);
 CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id, created_at);
+ALTER TABLE classes ADD COLUMN IF NOT EXISTS harga INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS tipe TEXT NOT NULL DEFAULT 'produk';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL;
 `;
 
 
@@ -78,9 +81,9 @@ async function seed() {
     await run('INSERT INTO users (username, password_hash, role, full_name) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', ['adiba', hash('adiba123'), 'student', 'Adiba Rahma']);
     await run('INSERT INTO users (username, password_hash, role, full_name) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', ['rayhan', hash('rayhan123'), 'student', 'Rayhan Hakim']);
     await run('INSERT INTO users (username, password_hash, role, full_name) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', ['nadia', hash('nadia123'), 'student', 'Nadia Putri']);
-    const naskhiId = (await run('INSERT INTO classes (nama_kelas, deskripsi, level, urutan) VALUES (?, ?, ?, ?)', ['Naskhi Pemula', 'Fondasi menulis khat Naskhi.', 'Dasar', 1])).lastInsertRowid;
-    const tsulutsId = (await run('INSERT INTO classes (nama_kelas, deskripsi, level, urutan) VALUES (?, ?, ?, ?)', ['Tsuluts Klasik', 'Kelas lanjutan Tsuluts.', 'Lanjutan', 2])).lastInsertRowid;
-    const lukisId = (await run('INSERT INTO classes (nama_kelas, deskripsi, level, urutan) VALUES (?, ?, ?, ?)', ['Lukis Kaligrafi', 'Kelas seni lukis kaligrafi.', 'Khusus', 3])).lastInsertRowid;
+    const naskhiId = (await run('INSERT INTO classes (nama_kelas, deskripsi, level, harga, urutan) VALUES (?, ?, ?, ?, ?)', ['Naskhi Pemula', 'Fondasi menulis khat Naskhi.', 'Dasar', 450000, 1])).lastInsertRowid;
+    const tsulutsId = (await run('INSERT INTO classes (nama_kelas, deskripsi, level, harga, urutan) VALUES (?, ?, ?, ?, ?)', ['Tsuluts Klasik', 'Kelas lanjutan Tsuluts.', 'Lanjutan', 650000, 2])).lastInsertRowid;
+    const lukisId = (await run('INSERT INTO classes (nama_kelas, deskripsi, level, harga, urutan) VALUES (?, ?, ?, ?, ?)', ['Lukis Kaligrafi', 'Kelas seni lukis kaligrafi.', 'Khusus', 750000, 3])).lastInsertRowid;
     const salma = (await run('SELECT id FROM users WHERE username = ?', ['salma'])).rows[0];
     const adiba = (await run('SELECT id FROM users WHERE username = ?', ['adiba'])).rows[0];
     const rayhan = (await run('SELECT id FROM users WHERE username = ?', ['rayhan'])).rows[0];
@@ -154,6 +157,18 @@ async function initDb() {
   if (Number(settingsCount.c) === 0) await seedShop();
   const customersCount = await one('SELECT COUNT(*) AS c FROM customers');
   if (Number(customersCount.c) === 0) await seedCustomer();
+  // Isi harga demo hanya bila belum ada satu pun kelas yang punya harga.
+  const pricedCount = await one('SELECT COUNT(*) AS c FROM classes WHERE harga > 0');
+  if (Number(pricedCount.c) === 0) {
+    await run(`
+      UPDATE classes SET harga = CASE nama_kelas
+        WHEN 'Naskhi Pemula' THEN 450000
+        WHEN 'Tsuluts Klasik' THEN 650000
+        WHEN 'Lukis Kaligrafi' THEN 750000
+        ELSE harga END
+      WHERE harga = 0
+    `);
+  }
 }
 
 module.exports = { query, one, all, run, transaction, initDb, runExpiry, UPLOAD_DIR, DEMO_VIDEO, ts };

@@ -26,24 +26,39 @@
   <div class="dash-main">
     <section class="card">
       <header class="card-head">
-        <div><span class="eyebrow">Rincian</span><h2>Produk</h2></div>
-        <span class="muted small"><%= items.reduce((sum, item) => sum + item.jumlah, 0) %> item</span>
+        <div><span class="eyebrow">Rincian</span><h2><%= order.tipe === 'kelas' ? 'Kelas' : 'Produk' %></h2></div>
+        <% if (order.tipe !== 'kelas') { %><span class="muted small"><%= items.reduce((sum, item) => sum + item.jumlah, 0) %> item</span><% } %>
       </header>
-      <div class="table-wrap">
-        <table class="data">
-          <thead><tr><th>Produk</th><th>Harga</th><th>Jumlah</th><th class="ta-right">Subtotal</th></tr></thead>
-          <tbody>
-            <% items.forEach((item) => { %>
+      <% if (order.tipe === 'kelas') { %>
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>Kelas</th><th>Tingkat</th><th class="ta-right">Harga</th></tr></thead>
+            <tbody>
               <tr>
-                <td><strong><%= item.nama_produk %></strong><% if (item.nama_varian) { %><br><span class="muted small"><%= item.nama_varian %></span><% } %></td>
-                <td class="nowrap"><%= rupiah(item.harga) %></td>
-                <td><%= item.jumlah %></td>
-                <td class="ta-right nowrap"><%= rupiah(item.subtotal) %></td>
+                <td><strong><%= classInfo ? classInfo.nama_kelas : 'Kelas dihapus' %></strong></td>
+                <td><%= classInfo ? classInfo.level : '—' %></td>
+                <td class="ta-right nowrap"><%= rupiah(order.subtotal) %></td>
               </tr>
-            <% }) %>
-          </tbody>
-        </table>
-      </div>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>Produk</th><th>Harga</th><th>Jumlah</th><th class="ta-right">Subtotal</th></tr></thead>
+            <tbody>
+              <% items.forEach((item) => { %>
+                <tr>
+                  <td><strong><%= item.nama_produk %></strong><% if (item.nama_varian) { %><br><span class="muted small"><%= item.nama_varian %></span><% } %></td>
+                  <td class="nowrap"><%= rupiah(item.harga) %></td>
+                  <td><%= item.jumlah %></td>
+                  <td class="ta-right nowrap"><%= rupiah(item.subtotal) %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
       <div class="order-totals">
         <div class="sum-row"><span>Subtotal</span><strong><%= rupiah(order.subtotal) %></strong></div>
         <div class="sum-row"><span>Ongkir</span><strong><%= rupiah(order.ongkir) %></strong></div>
@@ -51,6 +66,7 @@
       </div>
     </section>
 
+    <% if (order.tipe !== 'kelas') { %>
     <section class="card card-pad">
       <div class="card-head compact">
         <div><span class="eyebrow">Ongkir</span><h2>Biaya kirim</h2></div>
@@ -67,6 +83,7 @@
         <%= order.metode === 'ambil' ? 'Pembeli memilih ambil di studio. Ongkir boleh 0.' : 'Isi ongkir setelah alamat diperiksa. Status berubah ke menunggu pembayaran.' %>
       </p>
     </section>
+    <% } %>
 
     <section class="card card-pad">
       <div class="card-head compact">
@@ -114,7 +131,7 @@
           </form>
         <% } %>
       </div>
-      <p class="muted small">Stok berkurang otomatis saat pembayaran diverifikasi.</p>
+      <p class="muted small"><%= order.tipe === 'kelas' ? 'Aktifkan akses kelas setelah pembayaran kelas diverifikasi.' : 'Stok berkurang otomatis saat pembayaran diverifikasi.' %></p>
     </section>
 
     <section class="card card-pad">
@@ -138,7 +155,7 @@
       <h3><%= order.nama %></h3>
       <p class="muted small"><%= order.whatsapp %></p>
       <% if (order.email) { %><p class="muted small"><%= order.email %></p><% } %>
-      <p class="muted small"><%= order.metode === 'ambil' ? 'Ambil di studio' : 'Dikirim ke alamat' %></p>
+      <p class="muted small"><%= order.tipe === 'kelas' ? 'Pembelian kelas' : (order.metode === 'ambil' ? 'Ambil di studio' : 'Dikirim ke alamat') %></p>
       <% if (order.alamat) { %><p class="small"><%= order.alamat %></p><% } %>
       <% if (order.catatan) { %><p class="muted small">Catatan pembeli: <%= order.catatan %></p><% } %>
       <a class="btn btn-ghost btn-block btn-sm" href="https://wa.me/<%= String(order.whatsapp).replace(/\D/g, '').replace(/^0/, '62') %>?text=<%= waText %>" target="_blank" rel="noopener"><%- icon('message', 16) %> Hubungi pembeli</a>
