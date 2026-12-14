@@ -2,6 +2,16 @@
 <%
   const info = shopStatus(order.status);
   const waText = encodeURIComponent('Halo ' + order.nama + ', pesanan ' + order.kode + ' di Qalam Studio. ');
+  const buyerWa = String(order.whatsapp || '').replace(/\D/g, '').replace(/^0/, '62');
+  const loginText = encodeURIComponent(
+    'Halo ' + order.nama + ', pembayaran kelas ' + (classInfo ? classInfo.nama_kelas : '') + ' sudah kami terima.\n\n' +
+    'Akun siswa Anda:\n' +
+    'Username: ' + (order.credential_username || '—') + '\n' +
+    (order.credential_password ? 'Password: ' + order.credential_password + '\n' : 'Password: gunakan password akun Anda yang sudah ada.\n') +
+    'Masuk: ' + baseUrl + '/login\n\n' +
+    'Setelah masuk, ganti password di menu Akun.\n\nTerima kasih.'
+  );
+  const loginWaLink = buyerWa ? 'https://wa.me/' + buyerWa + '?text=' + loginText : '';
 %>
 
 <nav class="breadcrumb">
@@ -133,6 +143,31 @@
       </div>
       <p class="muted small"><%= order.tipe === 'kelas' ? 'Aktifkan akses kelas setelah pembayaran kelas diverifikasi.' : 'Stok berkurang otomatis saat pembayaran diverifikasi.' %></p>
     </section>
+
+    <% if (order.tipe === 'kelas') { %>
+    <section class="card card-pad">
+      <div class="card-head compact">
+        <div><span class="eyebrow">Akses kelas</span><h2>Akun siswa</h2></div>
+      </div>
+      <% if (order.credential_username) { %>
+        <dl class="credential-meta">
+          <div><dt>Username</dt><dd><strong><%= order.credential_username %></strong></dd></div>
+          <div><dt>Password</dt><dd><%= order.credential_password ? order.credential_password : 'Tidak diubah (akun lama)' %></dd></div>
+          <% if (studentEnrollment) { %><div><dt>Akses sampai</dt><dd><%= fmtDate(studentEnrollment.end_date) %></dd></div><% } %>
+        </dl>
+        <p class="muted small">Akun siswa dan akses kelas sudah dibuat otomatis dari pesanan ini.</p>
+        <% if (loginWaLink) { %>
+          <a class="btn btn-primary" href="<%= loginWaLink %>" target="_blank" rel="noopener"><%- icon('message', 17) %> Kirim data login ke pembeli</a>
+        <% } else { %>
+          <p class="muted small">Nomor WhatsApp pembeli tidak valid. Kirim data login secara manual.</p>
+        <% } %>
+      <% } else if (order.status === 'menunggu_verifikasi') { %>
+        <p class="muted small">Akun siswa dan akses kelas dibuat otomatis saat pembayaran diverifikasi.</p>
+      <% } else { %>
+        <p class="muted small">Belum ada akun siswa untuk pesanan ini. Verifikasi pembayaran untuk membuatnya.</p>
+      <% } %>
+    </section>
+    <% } %>
 
     <section class="card card-pad">
       <div class="card-head compact">

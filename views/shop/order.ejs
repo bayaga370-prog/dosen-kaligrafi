@@ -178,6 +178,16 @@
         <a class="btn btn-ghost btn-block" href="<%= waLink %>" target="_blank" rel="noopener"><%- icon('message', 17) %> Tanya lewat WhatsApp</a>
       <% } %>
     </section>
+    <% if (order.credential_username) { %>
+      <section class="card card-pad">
+        <span class="eyebrow">Akses kelas</span>
+        <h3>Akun siswa Anda</h3>
+        <p class="muted small">Username: <strong><%= order.credential_username %></strong></p>
+        <% if (order.credential_password) { %><p class="muted small">Password: <strong><%= order.credential_password %></strong></p><% } %>
+        <a class="btn btn-primary btn-block" href="/login">Masuk ke kelas <%- icon('arrowRight', 16) %></a>
+        <p class="muted small">Ganti password setelah masuk di menu Akun.</p>
+      </section>
+    <% } %>
     <section class="card card-pad">
       <span class="eyebrow">Simpan kode</span>
       <p class="muted small">Buka pesanan ini kapan saja dengan kode dan nomor WhatsApp di halaman lacak.</p>

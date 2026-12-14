@@ -3,6 +3,8 @@ const { one, all, run, transaction } = require('../db');
 const shop = require('../shop');
 const { requireAdmin, csrfProtect } = require('../auth');
 const { productUpload, mediaUrl, removeFiles } = require('../uploads');
+const { enrollStudentForOrder } = require('../class-enroll');
+const { fmtDate } = require('../helpers');
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -278,11 +280,16 @@ router.get('/pesanan/:id', async (req, res) => {
   const order = await one('SELECT * FROM orders WHERE id = ?', [req.params.id]);
   if (!order) return notFound(res);
   const classInfo = order.class_id ? await one('SELECT * FROM classes WHERE id = ?', [order.class_id]) : null;
+  const studentEnrollment = order.student_id && order.class_id
+    ? await one('SELECT * FROM enrollments WHERE user_id = ? AND class_id = ?', [order.student_id, order.class_id])
+    : null;
   res.render('toko-admin/order', {
     title: 'Pesanan ' + order.kode,
     active: 'shop-orders',
     order,
     classInfo,
+    studentEnrollment,
+    baseUrl: req.protocol + '://' + req.get('host'),
     items: await all('SELECT * FROM order_items WHERE order_id = ? ORDER BY id', [order.id]),
     error: typeof req.query.err === 'string' ? req.query.err : null,
   });
@@ -316,6 +323,7 @@ router.post('/pesanan/:id/status', csrfProtect, async (req, res) => {
 
   if (action === 'verifikasi') {
     if (order.status !== 'menunggu_verifikasi') return fail('Status pesanan bukan menunggu verifikasi.');
+    if (order.tipe === 'kelas' && !order.class_id) return fail('Data kelas pada pesanan ini tidak ditemukan.');
     const items = await all('SELECT * FROM order_items WHERE order_id = ?', [order.id]);
     for (const item of items) {
       const stok = item.variant_id
@@ -325,6 +333,7 @@ router.post('/pesanan/:id/status', csrfProtect, async (req, res) => {
         return fail(`Stok ${item.nama_produk} tidak cukup untuk pesanan ini.`);
       }
     }
+    let account = null;
     await transaction(async (exec) => {
       for (const item of items) {
         if (item.variant_id) {
@@ -333,9 +342,15 @@ router.post('/pesanan/:id/status', csrfProtect, async (req, res) => {
           await exec('UPDATE products SET stok = GREATEST(0, stok - ?) WHERE id = ?', [item.jumlah, item.product_id]);
         }
       }
+      if (order.tipe === 'kelas' && !order.student_id) {
+        account = await enrollStudentForOrder(exec, order, order.class_id);
+      }
       await exec("UPDATE orders SET status = 'diproses', updated_at = to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') WHERE id = ?", [order.id]);
     });
-    return res.redirect(`/toko-admin/pesanan/${order.id}?ok=` + encodeURIComponent('Pembayaran diverifikasi. Pesanan diproses.'));
+    const done = account
+      ? `Pembayaran diverifikasi. Akun siswa ${account.username} ${account.created ? 'dibuat' : 'ditautkan'}, akses sampai ${fmtDate(account.endDate)}.`
+      : 'Pembayaran diverifikasi. Pesanan diproses.';
+    return res.redirect(`/toko-admin/pesanan/${order.id}?ok=` + encodeURIComponent(done));
   }
 
   if (action === 'kirim') {
