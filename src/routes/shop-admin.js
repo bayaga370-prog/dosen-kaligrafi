@@ -305,7 +305,8 @@ router.post('/pesanan/:id/ongkir', csrfProtect, async (req, res) => {
   if (ongkir > 1000000) {
     return res.redirect(`/toko-admin/pesanan/${order.id}?err=` + encodeURIComponent('Ongkir terlalu besar.'));
   }
-  const total = Number(order.subtotal) + ongkir;
+  const discount = Number(order.discount || 0);
+  const total = Number(order.subtotal) - discount + ongkir;
   const status = order.status === 'menunggu_ongkir' ? 'menunggu_bayar' : order.status;
   await run("UPDATE orders SET ongkir = ?, total = ?, status = ?, updated_at = to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') WHERE id = ?", [ongkir, total, status, order.id]);
   res.redirect(`/toko-admin/pesanan/${order.id}?ok=` + encodeURIComponent('Ongkir disimpan. Pembeli dapat membayar.'));
