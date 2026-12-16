@@ -21,7 +21,7 @@
       <% cart.rows.forEach((row, index) => { %>
         <div class="cart-row">
           <a class="cart-thumb" href="/toko/<%= row.product.slug %>">
-            <img src="<%= row.foto %>" alt="<%= row.product.nama %>">
+            <img loading="lazy" src="<%= row.foto %>" alt="<%= row.product.nama %>">
           </a>
           <div class="cart-main">
             <a class="cart-name" href="/toko/<%= row.product.slug %>"><%= row.product.nama %></a>

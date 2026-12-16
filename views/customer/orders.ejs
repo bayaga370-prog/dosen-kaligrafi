@@ -36,7 +36,15 @@
               <td><%= order.nama %></td>
               <td class="nowrap"><%= rupiah(order.total) %></td>
               <td><span class="badge badge-<%= info.tone %>"><%= info.label %></span></td>
-              <td class="ta-right"><a class="btn btn-sm btn-ghost" href="/pesanan/<%= order.kode %>">Buka</a></td>
+              <td class="ta-right">
+                <a class="btn btn-sm btn-ghost" href="/pesanan/<%= order.kode %>">Buka</a>
+                <% if (order.status !== 'batal') { %>
+                  <form method="post" action="/saya/pesanan/<%= order.id %>/beli-lagi" style="display:inline">
+                    <input type="hidden" name="_t" value="<%= shopToken %>">
+                    <button class="btn btn-sm btn-soft" type="submit">Beli lagi</button>
+                  </form>
+                <% } %>
+              </td>
             </tr>
           <% }) %>
         </tbody>

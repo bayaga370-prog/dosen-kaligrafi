@@ -153,7 +153,7 @@
             <p class="qa-text"><%= c.isi %></p>
             <% if (c.gambar_url) { %>
               <button class="qa-image" type="button" data-zoom-src="<%= mediaUrl(c.gambar_url) %>" aria-label="Perbesar gambar pertanyaan">
-                <img src="<%= mediaUrl(c.gambar_url) %>" alt="Gambar pertanyaan dari <%= c.full_name %>" loading="lazy">
+                <img loading="lazy" src="<%= mediaUrl(c.gambar_url) %>" alt="Gambar pertanyaan dari <%= c.full_name %>" loading="lazy">
                 <span><%- icon('zoomIn', 16) %> Perbesar detail</span>
               </button>
             <% } %>
@@ -172,7 +172,7 @@
                     <p class="qa-text"><%= r.isi %></p>
                     <% if (r.gambar_url) { %>
                       <button class="qa-image" type="button" data-zoom-src="<%= mediaUrl(r.gambar_url) %>">
-                        <img src="<%= mediaUrl(r.gambar_url) %>" alt="Gambar balasan" loading="lazy">
+                        <img loading="lazy" src="<%= mediaUrl(r.gambar_url) %>" alt="Gambar balasan" loading="lazy">
                         <span><%- icon('zoomIn', 16) %> Perbesar</span>
                       </button>
                     <% } %>

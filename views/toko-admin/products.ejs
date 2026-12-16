@@ -28,7 +28,7 @@
               <tr>
                 <td>
                   <div class="table-person">
-                    <span class="table-thumb"><img src="<%= item.foto_url || '/static/img/atelier.jpg' %>" alt="" loading="lazy"></span>
+                    <span class="table-thumb"><img loading="lazy" src="<%= item.foto_url || '/static/img/atelier.jpg' %>" alt="" loading="lazy"></span>
                     <span>
                       <strong><%= item.nama %></strong>
                       <% if (item.variants.length) { %><br><span class="muted small"><%= item.variants.length %> varian</span><% } %>

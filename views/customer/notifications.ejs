@@ -1,0 +1,47 @@
+<%- include('../partials/public-head') %>
+
+<div class="page-head shop-head">
+  <div>
+    <span class="eyebrow">Akun pembeli</span>
+    <h1>Notifikasi</h1>
+    <p class="lede">Pembaruan status pesanan Anda.</p>
+  </div>
+  <a class="btn btn-ghost" href="/saya">Kembali ke dashboard</a>
+</div>
+
+<% if (!notifications.length) { %>
+  <div class="empty card">
+    <%- icon('bell', 30) %>
+    <h3>Belum ada notifikasi</h3>
+    <p>Pembaruan pesanan akan muncul di sini.</p>
+  </div>
+<% } else { %>
+  <section class="card">
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Waktu</th><th>Judul</th><th>Pesan</th><th></th></tr></thead>
+        <tbody>
+          <% notifications.forEach((n) => { %>
+            <tr>
+              <td class="nowrap"><%= fmtDateTime(n.created_at) %></td>
+              <td><strong><%= n.title %></strong></td>
+              <td><%= n.message %></td>
+              <td class="ta-right">
+                <% if (!n.is_read) { %>
+                  <form method="post" action="/saya/notifikasi/<%= n.id %>/baca">
+                    <input type="hidden" name="_t" value="<%= shopToken %>">
+                    <button class="btn btn-sm btn-ghost" type="submit">Tandai dibaca</button>
+                  </form>
+                <% } else { %>
+                  <span class="muted small">Dibaca</span>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<% } %>
+
+<%- include('../partials/public-foot') %>

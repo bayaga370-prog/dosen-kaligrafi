@@ -7,7 +7,7 @@
     'Halo ' + order.nama + ', pembayaran kelas ' + (classInfo ? classInfo.nama_kelas : '') + ' sudah kami terima.\n\n' +
     'Akun siswa Anda:\n' +
     'Username: ' + (order.credential_username || '—') + '\n' +
-    (order.credential_password ? 'Password: ' + order.credential_password + '\n' : 'Password: gunakan password akun Anda yang sudah ada.\n') +
+    (credentialPassword ? 'Password: ' + credentialPassword + '\n' : 'Password: gunakan password akun Anda yang sudah ada.\n') +
     'Masuk: ' + baseUrl + '/login\n\n' +
     'Setelah masuk, ganti password di menu Akun.\n\nTerima kasih.'
   );
@@ -104,7 +104,7 @@
           <a class="btn btn-ghost" href="<%= order.bukti_url %>" target="_blank" rel="noopener"><%- icon('file', 17) %> Buka bukti PDF</a>
         <% } else { %>
           <a class="proof-preview" href="<%= order.bukti_url %>" target="_blank" rel="noopener">
-            <img src="<%= order.bukti_url %>" alt="Bukti transfer <%= order.kode %>">
+            <img loading="lazy" src="<%= order.bukti_url %>" alt="Bukti transfer <%= order.kode %>">
             <span><%- icon('expand', 16) %> Buka bukti ukuran penuh</span>
           </a>
         <% } %>
@@ -152,7 +152,7 @@
       <% if (order.credential_username) { %>
         <dl class="credential-meta">
           <div><dt>Username</dt><dd><strong><%= order.credential_username %></strong></dd></div>
-          <div><dt>Password</dt><dd><%= order.credential_password ? order.credential_password : 'Tidak diubah (akun lama)' %></dd></div>
+          <div><dt>Password</dt><dd><%= credentialPassword ? credentialPassword : 'Tidak diubah (akun lama)' %></dd></div>
           <% if (studentEnrollment) { %><div><dt>Akses sampai</dt><dd><%= fmtDate(studentEnrollment.end_date) %></dd></div><% } %>
         </dl>
         <p class="muted small">Akun siswa dan akses kelas sudah dibuat otomatis dari pesanan ini.</p>

@@ -20,7 +20,7 @@
     </div>
   </div>
   <div class="hero-art">
-    <img src="/static/img/atelier.jpg" alt="Qalam, tinta, dan kertas kaligrafi">
+    <img loading="lazy" src="<%= settings.hero_image || '/static/img/atelier.jpg' %>" alt="Qalam, tinta, dan kertas kaligrafi" loading="lazy">
     <div class="hero-art-tag">
       <span class="arabic" lang="ar" dir="rtl">الخط هندسة روحانية</span>
       <p><%= settings.quote || 'Kaligrafi adalah geometri yang lahir dari jiwa.' %></p>

@@ -1,0 +1,61 @@
+<%- include('../partials/public-head') %>
+
+<div class="page-head shop-head">
+  <div>
+    <span class="eyebrow">Akun pembeli</span>
+    <h1>Alamat tersimpan</h1>
+    <p class="lede">Simpan beberapa alamat untuk checkout yang lebih cepat.</p>
+  </div>
+  <a class="btn btn-ghost" href="/saya">Kembali ke dashboard</a>
+</div>
+
+<% if (error) { %>
+  <div class="alert alert-err" role="alert"><%- icon('alert', 20) %><span><%= error %></span></div>
+<% } %>
+
+<div class="account-grid">
+  <section class="card card-pad">
+    <div class="card-head compact">
+      <div><span class="eyebrow">Tambah</span><h2>Alamat baru</h2></div>
+    </div>
+    <form class="form-stack" method="post" action="/saya/alamat">
+      <input type="hidden" name="_t" value="<%= shopToken %>">
+      <label class="field"><span class="field-label">Label</span><input type="text" name="label" maxlength="40" placeholder="Rumah / Kantor"></label>
+      <label class="field"><span class="field-label">Nama penerima</span><input type="text" name="nama" value="<%= customer.full_name %>" required></label>
+      <label class="field"><span class="field-label">WhatsApp</span><input type="text" name="whatsapp" value="<%= customer.whatsapp %>"></label>
+      <label class="field"><span class="field-label">Alamat</span><textarea name="alamat" rows="3" required minlength="10"></textarea></label>
+      <label class="field"><span class="field-label"><input type="checkbox" name="is_default" value="1"> Jadikan alamat utama</span></label>
+      <button class="btn btn-primary" type="submit">Simpan alamat</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <header class="card-head"><div><span class="eyebrow">Daftar</span><h2>Alamat tersimpan</h2></div></header>
+    <% if (!addresses.length) { %>
+      <div class="empty empty-inline"><%- icon('mapPin', 26) %><p>Belum ada alamat tersimpan.</p></div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Label</th><th>Nama</th><th>Alamat</th><th></th></tr></thead>
+          <tbody>
+            <% addresses.forEach((a) => { %>
+              <tr>
+                <td><strong><%= a.label %></strong><% if (a.is_default) { %> <span class="badge badge-ink">Utama</span><% } %></td>
+                <td><%= a.nama %></td>
+                <td class="muted small"><%= a.alamat %></td>
+                <td class="ta-right">
+                  <form method="post" action="/saya/alamat/<%= a.id %>/hapus">
+                    <input type="hidden" name="_t" value="<%= shopToken %>">
+                    <button class="btn btn-sm btn-ghost" type="submit">Hapus</button>
+                  </form>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+</div>
+
+<%- include('../partials/public-foot') %>

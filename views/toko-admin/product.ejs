@@ -51,7 +51,7 @@
 
       <div class="shop-upload-row">
         <div class="shop-upload-preview">
-          <% if (product.foto_url) { %><img src="<%= product.foto_url %>" alt="Foto <%= product.nama %>"><% } else { %><%- icon('image', 28) %><% } %>
+          <% if (product.foto_url) { %><img loading="lazy" src="<%= product.foto_url %>" alt="Foto <%= product.nama %>"><% } else { %><%- icon('image', 28) %><% } %>
         </div>
         <div class="form-stack shop-upload-fields">
           <label class="field">
@@ -136,7 +136,7 @@
               <% if (item.tipe === 'video') { %>
                 <div class="media-video"><%- icon('play', 22) %></div>
               <% } else { %>
-                <img src="<%= item.url %>" alt="">
+                <img loading="lazy" src="<%= item.url %>" alt="">
               <% } %>
               <% if (item.url === product.foto_url) { %><span class="media-main">Utama</span><% } %>
               <div class="media-tools">

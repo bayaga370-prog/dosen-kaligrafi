@@ -242,4 +242,63 @@ router.post('/saya/password', checkToken, requireCustomer, async (req, res, next
   res.redirect('/saya/akun?ok=' + encodeURIComponent('Password diperbarui.'));
 });
 
+router.get('/saya/notifikasi', requireCustomer, async (req, res) => {
+  const notifications = await all('SELECT * FROM notifications WHERE customer_id = ? ORDER BY created_at DESC LIMIT 50', [req.customer.id]);
+  res.render('customer/notifications', { title: 'Notifikasi', notifications });
+});
+
+router.post('/saya/notifikasi/:id/baca', checkToken, requireCustomer, async (req, res) => {
+  await run('UPDATE notifications SET is_read = 1 WHERE id = ? AND customer_id = ?', [req.params.id, req.customer.id]);
+  res.redirect('/saya/notifikasi');
+});
+
+router.get('/saya/alamat', requireCustomer, async (req, res) => {
+  const addresses = await all('SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC', [req.customer.id]);
+  res.render('customer/addresses', { title: 'Alamat tersimpan', addresses, error: typeof req.query.err === 'string' ? req.query.err : null });
+});
+
+router.post('/saya/alamat', checkToken, requireCustomer, async (req, res) => {
+  const label = String(req.body.label || '').trim().slice(0, 40) || 'Alamat';
+  const nama = String(req.body.nama || req.customer.full_name || '').trim().slice(0, 80);
+  const whatsapp = String(req.body.whatsapp || req.customer.whatsapp || '').trim().slice(0, 20);
+  const alamat = String(req.body.alamat || '').trim().slice(0, 300);
+  const isDefault = req.body.is_default ? 1 : 0;
+  if (nama.length < 2 || alamat.length < 10) {
+    return res.redirect('/saya/alamat?err=' + encodeURIComponent('Nama dan alamat wajib diisi.'));
+  }
+  if (isDefault) await run('UPDATE customer_addresses SET is_default = 0 WHERE customer_id = ?', [req.customer.id]);
+  await run('INSERT INTO customer_addresses (customer_id, label, nama, whatsapp, alamat, is_default) VALUES (?, ?, ?, ?, ?, ?)', [req.customer.id, label, nama, whatsapp, alamat, isDefault]);
+  res.redirect('/saya/alamat?ok=' + encodeURIComponent('Alamat disimpan.'));
+});
+
+router.post('/saya/alamat/:id/hapus', checkToken, requireCustomer, async (req, res) => {
+  await run('DELETE FROM customer_addresses WHERE id = ? AND customer_id = ?', [req.params.id, req.customer.id]);
+  res.redirect('/saya/alamat?ok=' + encodeURIComponent('Alamat dihapus.'));
+});
+
+router.post('/saya/pesanan/:id/beli-lagi', checkToken, requireCustomer, async (req, res) => {
+  const order = await one('SELECT * FROM orders WHERE id = ? AND customer_id = ?', [req.params.id, req.customer.id]);
+  if (!order) return res.redirect('/saya/pesanan?err=' + encodeURIComponent('Pesanan tidak ditemukan.'));
+  const orderItems = await all('SELECT * FROM order_items WHERE order_id = ?', [order.id]);
+  const token = res.locals.shopToken;
+  const cart = await shop.cartItems(token);
+  let added = 0;
+  for (const item of orderItems) {
+    if (!item.product_id) continue;
+    const product = await one('SELECT * FROM products WHERE id = ? AND is_active = 1', [item.product_id]);
+    if (!product) continue;
+    const full = await shop.productWithStock(product);
+    const variant = item.variant_id ? full.variants.find((v) => v.id === item.variant_id) : null;
+    const stock = variant ? Number(variant.stok) : Number(full.stok_total);
+    const qty = Math.max(1, Math.min(shop.MAX_QTY, Math.min(Number(item.jumlah) || 1, stock || 0)));
+    if (qty <= 0) continue;
+    const found = cart.find((row) => row.p === product.id && row.v === (variant ? variant.id : null));
+    if (found) found.q = Math.min(shop.MAX_QTY, found.q + qty);
+    else cart.push({ p: product.id, v: variant ? variant.id : null, q: qty });
+    added += 1;
+  }
+  await shop.saveCart(token, cart);
+  res.redirect('/keranjang?ok=' + encodeURIComponent(added ? 'Produk dari pesanan lama ditambahkan ke keranjang.' : 'Tidak ada produk yang dapat dibeli lagi.'));
+});
+
 module.exports = router;

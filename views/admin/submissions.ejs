@@ -54,7 +54,7 @@
                 <div class="table-person">
                   <% if (row.tipe === 'practice' && row.file_url) { %>
                     <button class="table-thumb" type="button" data-zoom-src="<%= mediaUrl(row.file_url) %>" aria-label="Perbesar karya <%= row.student_name %>">
-                      <img src="<%= mediaUrl(row.file_url) %>" alt="" loading="lazy">
+                      <img loading="lazy" src="<%= mediaUrl(row.file_url) %>" alt="" loading="lazy">
                     </button>
                   <% } else { %>
                     <span class="table-person-icon"><%- icon('file', 17) %></span>

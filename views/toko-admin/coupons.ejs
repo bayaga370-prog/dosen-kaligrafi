@@ -1,0 +1,67 @@
+<%- include('../partials/shop-admin-head') %>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Toko</span>
+    <h1>Kupon diskon</h1>
+    <p class="lede">Buat kode diskon persen atau nominal. Pembeli memasukkan kode saat checkout.</p>
+  </div>
+</div>
+
+<% if (error) { %>
+  <div class="alert alert-err" role="alert"><%- icon('alert', 20) %><span><%= error %></span></div>
+<% } %>
+
+<div class="account-grid">
+  <section class="card card-pad">
+    <div class="card-head compact">
+      <div><span class="eyebrow">Buat</span><h2>Kupon baru</h2></div>
+    </div>
+    <form class="form-stack" method="post" action="/toko-admin/kupon">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="field"><span class="field-label">Kode</span><input type="text" name="kode" required maxlength="30" placeholder="DISKON10"></label>
+      <label class="field"><span class="field-label">Tipe</span>
+        <select name="tipe">
+          <option value="percent">Persen (%)</option>
+          <option value="fixed">Nominal (Rp)</option>
+        </select>
+      </label>
+      <label class="field"><span class="field-label">Nilai</span><input type="number" name="nilai" min="1" required></label>
+      <label class="field"><span class="field-label">Minimal belanja</span><input type="number" name="min_order" min="0" value="0"></label>
+      <label class="field"><span class="field-label">Maksimal pemakaian (0 = tanpa batas)</span><input type="number" name="max_uses" min="0" value="0"></label>
+      <label class="field"><span class="field-label">Mulai (YYYY-MM-DD HH:MM:SS)</span><input type="text" name="starts_at" placeholder="2026-01-01 00:00:00"></label>
+      <label class="field"><span class="field-label">Berakhir (YYYY-MM-DD HH:MM:SS)</span><input type="text" name="ends_at" placeholder="2026-12-31 23:59:59"></label>
+      <button class="btn btn-primary" type="submit">Buat kupon</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <header class="card-head"><div><span class="eyebrow">Daftar</span><h2>Kupon</h2></div></header>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Kode</th><th>Tipe</th><th>Nilai</th><th>Pakai</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <% coupons.forEach((c) => { %>
+            <tr>
+              <td><strong><%= c.kode %></strong></td>
+              <td><%= c.tipe === 'percent' ? 'Persen' : 'Nominal' %></td>
+              <td><%= c.tipe === 'percent' ? c.nilai + '%' : rupiah(c.nilai) %></td>
+              <td><%= c.used_count %><%= c.max_uses ? '/' + c.max_uses : '' %></td>
+              <td><span class="badge badge-<%= c.is_active ? 'ok' : 'muted' %>"><%= c.is_active ? 'Aktif' : 'Nonaktif' %></span></td>
+              <td class="ta-right">
+                <% if (c.is_active) { %>
+                  <form method="post" action="/toko-admin/kupon/<%= c.id %>/nonaktif">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>">
+                    <button class="btn btn-sm btn-ghost" type="submit">Nonaktifkan</button>
+                  </form>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<%- include('../partials/shop-admin-foot') %>

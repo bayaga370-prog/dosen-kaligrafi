@@ -9,7 +9,7 @@
 <div class="product-detail">
   <div class="product-gallery">
     <div class="product-main">
-      <img src="<%= product.foto_url || '/static/img/atelier.jpg' %>" alt="<%= product.nama %>" data-main-photo>
+      <img loading="lazy" src="<%= product.foto_url || '/static/img/atelier.jpg' %>" alt="<%= product.nama %>" data-main-photo>
     </div>
     <% if (media.length > 1 || (media[0] && media[0].tipe === 'video')) { %>
       <div class="product-thumbs">
@@ -20,7 +20,7 @@
             </a>
           <% } else { %>
             <button class="product-thumb" type="button" data-photo="<%= item.url %>" aria-label="Lihat foto produk">
-              <img src="<%= item.url %>" alt="">
+              <img loading="lazy" src="<%= item.url %>" alt="">
             </button>
           <% } %>
         <% }) %>
@@ -80,6 +80,42 @@
     </div>
   </div>
 </div>
+
+<section class="site-section">
+  <div class="section-head">
+    <div><span class="eyebrow">Ulasan</span><h2>Penilaian pembeli</h2></div>
+    <span class="muted small"><%= ratingCount %> ulasan · rata-rata <%= ratingAvg ? ratingAvg.toFixed(1) : '0.0' %> / 5</span>
+  </div>
+  <% if (reviews && reviews.length) { %>
+    <div class="card card-pad">
+      <% reviews.forEach((r) => { %>
+        <div class="review-item">
+          <strong><%= r.full_name %></strong>
+          <span class="muted small"><%= r.rating %>/5 · <%= fmtDate(r.created_at) %></span>
+          <p><%= r.komentar %></p>
+        </div>
+      <% }) %>
+    </div>
+  <% } else { %>
+    <p class="muted">Belum ada ulasan.</p>
+  <% } %>
+  <% if (canReview) { %>
+    <form class="card card-pad form-stack" method="post" action="/toko/<%= product.slug %>/ulasan">
+      <input type="hidden" name="_t" value="<%= shopToken %>">
+      <label class="field">
+        <span class="field-label">Rating</span>
+        <select name="rating" required>
+          <% for (let i = 5; i >= 1; i -= 1) { %><option value="<%= i %>"><%= i %></option><% } %>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">Komentar</span>
+        <textarea name="komentar" rows="3" maxlength="1000"></textarea>
+      </label>
+      <button class="btn btn-primary" type="submit">Kirim ulasan</button>
+    </form>
+  <% } %>
+</section>
 
 <% if (related.length) { %>
   <section class="site-section">

@@ -22,6 +22,30 @@
       <% }) %>
     </select>
   </label>
+  <label class="field">
+    <span class="field-label">Harga min</span>
+    <input type="number" name="min" value="<%= minHarga || '' %>" min="0">
+  </label>
+  <label class="field">
+    <span class="field-label">Harga max</span>
+    <input type="number" name="max" value="<%= maxHarga || '' %>" min="0">
+  </label>
+  <label class="field">
+    <span class="field-label">Urutkan</span>
+    <select name="sort">
+      <option value="urutan" <%= sort === 'urutan' ? 'selected' : '' %>>Unggulan</option>
+      <option value="harga_asc" <%= sort === 'harga_asc' ? 'selected' : '' %>>Harga termurah</option>
+      <option value="harga_desc" <%= sort === 'harga_desc' ? 'selected' : '' %>>Harga termahal</option>
+      <option value="nama" <%= sort === 'nama' ? 'selected' : '' %>>Nama A-Z</option>
+    </select>
+  </label>
+  <label class="field">
+    <span class="field-label">Rekomendasi</span>
+    <select name="recommended">
+      <option value="">Semua</option>
+      <option value="1" <%= recommendedOnly ? 'selected' : '' %>>Hanya rekomendasi</option>
+    </select>
+  </label>
   <button class="btn btn-primary" type="submit"><%- icon('search', 17) %> Cari</button>
   <% if (cari || kategori) { %><a class="btn btn-ghost" href="/toko">Reset</a><% } %>
 </form>

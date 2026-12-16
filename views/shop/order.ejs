@@ -2,7 +2,12 @@
 <%
   const info = shopStatus(order.status);
   const isClass = order.tipe === 'kelas';
-  const steps = [
+  const steps = isClass ? [
+    { key: 'menunggu_bayar', label: 'Menunggu pembayaran' },
+    { key: 'menunggu_verifikasi', label: 'Verifikasi bukti' },
+    { key: 'diproses', label: 'Akses kelas aktif' },
+    { key: 'selesai', label: 'Selesai' },
+  ] : [
     { key: 'menunggu_ongkir', label: 'Pesanan masuk' },
     { key: 'menunggu_bayar', label: 'Menunggu pembayaran' },
     { key: 'menunggu_verifikasi', label: 'Verifikasi bukti' },
@@ -34,6 +39,7 @@
     <p class="lede">Dibuat <%= fmtDateTime(order.created_at) %></p>
   </div>
   <span class="badge badge-<%= info.tone %> badge-lg"><%= info.label %></span>
+  <a class="btn btn-ghost btn-sm" href="/pesanan/<%= order.kode %>/invoice.pdf">Unduh invoice PDF</a>
 </div>
 
 <% if (error) { %>
@@ -42,7 +48,7 @@
 
 <div class="order-layout">
   <div class="order-main">
-    <% if (!isClass && order.status !== 'batal' && stepIndex >= 0) { %>
+    <% if (order.status !== 'batal' && stepIndex >= 0) { %>
       <div class="card card-pad order-steps">
         <% steps.forEach((step, i) => { %>
           <div class="order-step <%= i <= stepIndex ? 'is-done' : '' %>">
@@ -183,7 +189,7 @@
         <span class="eyebrow">Akses kelas</span>
         <h3>Akun siswa Anda</h3>
         <p class="muted small">Username: <strong><%= order.credential_username %></strong></p>
-        <% if (order.credential_password) { %><p class="muted small">Password: <strong><%= order.credential_password %></strong></p><% } %>
+        <% if (credentialPassword) { %><p class="muted small">Password: <strong><%= credentialPassword %></strong></p><% } %>
         <a class="btn btn-primary btn-block" href="/login">Masuk ke kelas <%- icon('arrowRight', 16) %></a>
         <p class="muted small">Ganti password setelah masuk di menu Akun.</p>
       </section>

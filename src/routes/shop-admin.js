@@ -5,6 +5,8 @@ const { requireAdmin, csrfProtect } = require('../auth');
 const { productUpload, mediaUrl, removeFiles } = require('../uploads');
 const { enrollStudentForOrder } = require('../class-enroll');
 const { fmtDate } = require('../helpers');
+const { decrypt } = require('../secure');
+const { notify } = require('../notify');
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -289,6 +291,7 @@ router.get('/pesanan/:id', async (req, res) => {
     order,
     classInfo,
     studentEnrollment,
+    credentialPassword: decrypt(order.credential_password),
     baseUrl: req.protocol + '://' + req.get('host'),
     items: await all('SELECT * FROM order_items WHERE order_id = ? ORDER BY id', [order.id]),
     error: typeof req.query.err === 'string' ? req.query.err : null,
@@ -347,6 +350,7 @@ router.post('/pesanan/:id/status', csrfProtect, async (req, res) => {
       }
       await exec("UPDATE orders SET status = 'diproses', updated_at = to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') WHERE id = ?", [order.id]);
     });
+    await notify(order.customer_id, order.id, 'Pembayaran diverifikasi', `Pesanan ${order.kode} sedang diproses.`);
     const done = account
       ? `Pembayaran diverifikasi. Akun siswa ${account.username} ${account.created ? 'dibuat' : 'ditautkan'}, akses sampai ${fmtDate(account.endDate)}.`
       : 'Pembayaran diverifikasi. Pesanan diproses.';
@@ -356,12 +360,14 @@ router.post('/pesanan/:id/status', csrfProtect, async (req, res) => {
   if (action === 'kirim') {
     if (order.status !== 'diproses') return fail('Pesanan belum berstatus diproses.');
     await run("UPDATE orders SET status = 'dikirim', updated_at = to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') WHERE id = ?", [order.id]);
+    await notify(order.customer_id, order.id, 'Pesanan dikirim', `Pesanan ${order.kode} sedang dikirim.`);
     return res.redirect(`/toko-admin/pesanan/${order.id}?ok=` + encodeURIComponent('Pesanan ditandai dikirim.'));
   }
 
   if (action === 'selesai') {
     if (order.status !== 'dikirim') return fail('Pesanan belum berstatus dikirim.');
     await run("UPDATE orders SET status = 'selesai', updated_at = to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') WHERE id = ?", [order.id]);
+    await notify(order.customer_id, order.id, 'Pesanan selesai', `Pesanan ${order.kode} telah selesai. Terima kasih.`);
     return res.redirect(`/toko-admin/pesanan/${order.id}?ok=` + encodeURIComponent('Pesanan selesai.'));
   }
 
@@ -441,6 +447,74 @@ router.post('/tampilan', csrfProtect, async (req, res) => {
   }
   await shop.saveSettings(values);
   res.redirect('/toko-admin/tampilan?ok=' + encodeURIComponent('Teks halaman depan disimpan.'));
+});
+
+router.get('/kupon', async (req, res) => {
+  const coupons = await all('SELECT * FROM coupons ORDER BY created_at DESC, id DESC');
+  res.render('toko-admin/coupons', {
+    title: 'Kupon',
+    active: 'shop-coupons',
+    coupons,
+    error: typeof req.query.err === 'string' ? req.query.err : null,
+  });
+});
+
+router.post('/kupon', csrfProtect, async (req, res) => {
+  const kode = String(req.body.kode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 30);
+  const tipe = req.body.tipe === 'fixed' ? 'fixed' : 'percent';
+  const nilai = Math.max(0, Math.min(1000000, Math.floor(Number(req.body.nilai) || 0)));
+  const minOrder = Math.max(0, Math.min(100000000, Math.floor(Number(req.body.min_order) || 0)));
+  const maxUses = Math.max(0, Math.min(1000000, Math.floor(Number(req.body.max_uses) || 0)));
+  const startsAt = String(req.body.starts_at || '').trim().slice(0, 19) || null;
+  const endsAt = String(req.body.ends_at || '').trim().slice(0, 19) || null;
+  if (kode.length < 3 || nilai <= 0) {
+    return res.redirect('/toko-admin/kupon?err=' + encodeURIComponent('Kode minimal 3 karakter dan nilai lebih dari 0.'));
+  }
+  try {
+    await run('INSERT INTO coupons (kode, tipe, nilai, min_order, max_uses, starts_at, ends_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [kode, tipe, nilai, minOrder, maxUses, startsAt, endsAt]);
+  } catch (err) {
+    return res.redirect('/toko-admin/kupon?err=' + encodeURIComponent('Kode kupon sudah dipakai.'));
+  }
+  res.redirect('/toko-admin/kupon?ok=' + encodeURIComponent('Kupon dibuat.'));
+});
+
+router.post('/kupon/:id/nonaktif', csrfProtect, async (req, res) => {
+  await run('UPDATE coupons SET is_active = 0 WHERE id = ?', [req.params.id]);
+  res.redirect('/toko-admin/kupon?ok=' + encodeURIComponent('Kupon dinonaktifkan.'));
+});
+
+router.get('/pesanan.csv', async (req, res) => {
+  const orders = await all('SELECT * FROM orders ORDER BY created_at DESC, id DESC');
+  const rows = ['kode,nama,whatsapp,status,tipe,total,diskon,kupon,created_at'];
+  for (const order of orders) {
+    rows.push([
+      order.kode,
+      '"' + String(order.nama || '').replace(/"/g, '""') + '"',
+      order.whatsapp,
+      order.status,
+      order.tipe,
+      order.total,
+      order.discount || 0,
+      order.coupon_code || '',
+      order.created_at,
+    ].join(','));
+  }
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="pesanan-qalam.csv"');
+  res.send('\uFEFF' + rows.join('\n'));
+});
+
+router.post('/tampilan/gambar', productUpload.fields([
+  { name: 'hero_image', maxCount: 1 },
+  { name: 'banner_image', maxCount: 1 },
+]), csrfProtect, async (req, res) => {
+  const values = {};
+  const heroFile = req.files && req.files.hero_image && req.files.hero_image[0];
+  const bannerFile = req.files && req.files.banner_image && req.files.banner_image[0];
+  if (heroFile) values.hero_image = mediaUrl(heroFile);
+  if (bannerFile) values.banner_image = mediaUrl(bannerFile);
+  if (Object.keys(values).length) await shop.saveSettings(values);
+  res.redirect('/toko-admin/tampilan?ok=' + encodeURIComponent('Gambar beranda disimpan.'));
 });
 
 module.exports = router;

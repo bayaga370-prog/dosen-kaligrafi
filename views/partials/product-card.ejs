@@ -1,6 +1,6 @@
 <article class="pcard">
   <a class="pcard-media" href="/toko/<%= product.slug %>">
-    <img src="<%= product.foto_url || '/static/img/atelier.jpg' %>" alt="<%= product.nama %>" loading="lazy">
+    <img loading="lazy" src="<%= product.foto_url || '/static/img/atelier.jpg' %>" alt="<%= product.nama %>" loading="lazy">
     <% if (!product.stok_total) { %>
       <span class="badge badge-red pcard-badge">Stok habis</span>
     <% } else if (product.variants && product.variants.length) { %>

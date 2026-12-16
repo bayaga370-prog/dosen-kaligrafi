@@ -1,6 +1,8 @@
 const express = require('express');
 const { one, all, run, transaction } = require('../db');
 const shop = require('../shop');
+const { decrypt } = require('../secure');
+const { invoicePdf } = require('../pdf');
 const { proofUpload, mediaUrl, removeFiles } = require('../uploads');
 const { randomToken } = require('../helpers');
 
@@ -81,6 +83,10 @@ router.get('/', async (req, res, next) => {
 router.get('/toko', async (req, res, next) => {
   const kategori = String(req.query.kategori || '').trim();
   const cari = String(req.query.q || '').trim();
+  const minHarga = Math.max(0, Math.floor(Number(req.query.min) || 0));
+  const maxHarga = Math.max(0, Math.floor(Number(req.query.max) || 0));
+  const recommendedOnly = req.query.recommended === '1';
+  const sort = String(req.query.sort || 'urutan').trim();
   const params = [];
   let sql = 'SELECT * FROM products WHERE is_active = 1';
   if (kategori) {
@@ -91,7 +97,21 @@ router.get('/toko', async (req, res, next) => {
     sql += ' AND (nama ILIKE ? OR deskripsi ILIKE ?)';
     params.push(`%${cari}%`, `%${cari}%`);
   }
-  sql += ' ORDER BY urutan ASC, id ASC';
+  if (minHarga > 0) {
+    sql += ' AND harga >= ?';
+    params.push(minHarga);
+  }
+  if (maxHarga > 0) {
+    sql += ' AND harga <= ?';
+    params.push(maxHarga);
+  }
+  if (recommendedOnly) {
+    sql += ' AND is_recommended = 1';
+  }
+  if (sort === 'harga_asc') sql += ' ORDER BY harga ASC, id ASC';
+  else if (sort === 'harga_desc') sql += ' ORDER BY harga DESC, id ASC';
+  else if (sort === 'nama') sql += ' ORDER BY nama ASC, id ASC';
+  else sql += ' ORDER BY is_featured DESC, urutan ASC, id ASC';
   const productRows = await all(sql, params);
   const products = [];
   for (const product of productRows) products.push(await shop.productWithStock(product));
@@ -105,6 +125,10 @@ router.get('/toko', async (req, res, next) => {
     kategoriList,
     kategori,
     cari,
+    minHarga,
+    maxHarga,
+    recommendedOnly,
+    sort,
   });
 });
 
@@ -168,11 +192,19 @@ router.get('/toko/:slug', async (req, res, next) => {
   const relatedRows = await all('SELECT * FROM products WHERE is_active = 1 AND id != ? AND kategori = ? ORDER BY urutan, id LIMIT 3', [product.id, product.kategori]);
   const related = [];
   for (const item of relatedRows) related.push(await shop.productWithStock(item));
+  const reviews = await all('SELECT r.*, c.full_name FROM product_reviews r JOIN customers c ON c.id = r.customer_id WHERE r.product_id = ? ORDER BY r.created_at DESC LIMIT 20', [product.id]);
+  const ratingRow = await one('SELECT COALESCE(AVG(rating),0) AS avg, COUNT(*) AS c FROM product_reviews WHERE product_id = ?', [product.id]);
+  const canReview = req.customer ? await one(`SELECT o.id FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.customer_id = ? AND o.status = 'selesai' AND oi.product_id = ? LIMIT 1`, [req.customer.id, product.id]) : null;
+  const hasReview = req.customer ? await one('SELECT id FROM product_reviews WHERE product_id = ? AND customer_id = ?', [product.id, req.customer.id]) : null;
   res.render('shop/product', {
     title: product.nama,
     product,
     media,
     related,
+    reviews,
+    ratingAvg: Number(ratingRow.avg || 0),
+    ratingCount: Number(ratingRow.c || 0),
+    canReview: !!canReview && !hasReview,
   });
 });
 
@@ -256,10 +288,12 @@ router.get('/checkout', async (req, res, next) => {
   if (!cart.rows.length) {
     return res.redirect('/keranjang?err=' + encodeURIComponent('Keranjang masih kosong.'));
   }
+  const addresses = req.customer ? await all('SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY is_default DESC, id DESC', [req.customer.id]) : [];
   res.render('shop/checkout', {
     title: 'Checkout',
     cart,
     settings: await shop.settings(),
+    addresses,
     error: typeof req.query.err === 'string' ? req.query.err : null,
     form: req.customer
       ? { nama: req.customer.full_name, whatsapp: req.customer.whatsapp, alamat: req.customer.address }
@@ -276,12 +310,22 @@ router.post('/checkout', checkToken, async (req, res, next) => {
     return next(err);
   }
   const settings = await shop.settings();
-  const nama = String(req.body.nama || '').trim().slice(0, 80);
-  const whatsapp = String(req.body.whatsapp || '').trim().slice(0, 20);
+  let nama = String(req.body.nama || '').trim().slice(0, 80);
+  let whatsapp = String(req.body.whatsapp || '').trim().slice(0, 20);
   const email = String(req.body.email || '').trim().slice(0, 120);
   const metode = req.body.metode === 'ambil' ? 'ambil' : 'kirim';
-  const alamat = String(req.body.alamat || '').trim().slice(0, 300);
+  let alamat = String(req.body.alamat || '').trim().slice(0, 300);
   const catatan = String(req.body.catatan || '').trim().slice(0, 500);
+  const couponCode = String(req.body.coupon_code || '').trim().toUpperCase();
+  const addressId = Number(req.body.address_id || 0);
+  if (req.customer && addressId) {
+    const saved = await one('SELECT * FROM customer_addresses WHERE id = ? AND customer_id = ?', [addressId, req.customer.id]);
+    if (saved) {
+      if (!nama) nama = saved.nama;
+      alamat = saved.alamat;
+      if (!whatsapp) whatsapp = saved.whatsapp;
+    }
+  }
   const errors = [];
 
   if (nama.length < 2) errors.push('Nama penerima wajib diisi.');
@@ -289,6 +333,24 @@ router.post('/checkout', checkToken, async (req, res, next) => {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Alamat email tidak valid.');
   if (metode === 'kirim' && alamat.length < 10) errors.push('Alamat pengiriman minimal 10 karakter.');
   if (!cart.rows.length) errors.push('Keranjang kosong. Pilih produk lebih dahulu.');
+
+  let discount = 0;
+  let appliedCoupon = null;
+  if (couponCode && !errors.length) {
+    const coupon = await one('SELECT * FROM coupons WHERE kode = ?', [couponCode]);
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    if (!coupon || !coupon.is_active) errors.push('Kupon tidak valid atau nonaktif.');
+    else if (coupon.starts_at && coupon.starts_at > now) errors.push('Kupon belum berlaku.');
+    else if (coupon.ends_at && coupon.ends_at < now) errors.push('Kupon sudah kadaluarsa.');
+    else if (coupon.min_order && cart.subtotal < coupon.min_order) errors.push('Minimal belanja untuk kupon ini belum terpenuhi.');
+    else if (coupon.max_uses && coupon.used_count >= coupon.max_uses) errors.push('Kupon sudah mencapai batas pemakaian.');
+    else {
+      discount = coupon.tipe === 'percent'
+        ? Math.floor(cart.subtotal * coupon.nilai / 100)
+        : Math.min(coupon.nilai, cart.subtotal);
+      appliedCoupon = coupon.kode;
+    }
+  }
 
   if (errors.length) {
     return res.status(400).render('shop/checkout', {
@@ -303,8 +365,8 @@ router.post('/checkout', checkToken, async (req, res, next) => {
   const kode = await shop.uniqueOrderCode();
   await transaction(async (exec) => {
     const result = await exec(`
-      INSERT INTO orders (kode, customer_id, nama, whatsapp, email, alamat, catatan, metode, subtotal, ongkir, total, status, tipe)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'menunggu_ongkir', 'produk')
+      INSERT INTO orders (kode, customer_id, nama, whatsapp, email, alamat, catatan, metode, subtotal, ongkir, total, discount, coupon_code, status, tipe)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'menunggu_ongkir', 'produk')
     `, [
       kode,
       req.customer ? req.customer.id : null,
@@ -315,7 +377,9 @@ router.post('/checkout', checkToken, async (req, res, next) => {
       catatan,
       metode,
       cart.subtotal,
-      cart.subtotal,
+      cart.subtotal - discount,
+      discount,
+      appliedCoupon,
     ]);
     const orderId = Number(result.lastInsertRowid);
     for (const row of cart.rows) {
@@ -323,6 +387,9 @@ router.post('/checkout', checkToken, async (req, res, next) => {
         INSERT INTO order_items (order_id, product_id, variant_id, nama_produk, nama_varian, harga, jumlah, subtotal)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `, [orderId, row.product.id, row.variant ? row.variant.id : null, row.product.nama, row.variant ? row.variant.nama : null, row.harga, row.jumlah, row.subtotal]);
+    }
+    if (appliedCoupon) {
+      await exec('UPDATE coupons SET used_count = used_count + 1 WHERE kode = ?', [appliedCoupon]);
     }
   });
 
@@ -343,6 +410,7 @@ router.get('/pesanan/:kode', async (req, res, next) => {
     order,
     items: await shop.orderItems(order.id),
     settings: await shop.settings(),
+    credentialPassword: decrypt(order.credential_password),
     autoWa: order.tipe === 'kelas' && req.query.wa === '1',
     error: typeof req.query.err === 'string' ? req.query.err : null,
   });
@@ -393,6 +461,33 @@ router.post('/lacak', checkToken, async (req, res) => {
     return res.redirect('/lacak?err=' + encodeURIComponent('Kode pesanan atau nomor WhatsApp tidak cocok.') + '&kode=' + encodeURIComponent(kode));
   }
   res.redirect('/pesanan/' + order.kode);
+});
+
+router.post('/toko/:slug/ulasan', checkToken, async (req, res, next) => {
+  if (!req.customer) return res.redirect('/masuk?next=' + encodeURIComponent(req.originalUrl));
+  const row = await one('SELECT * FROM products WHERE slug = ? AND is_active = 1', [req.params.slug]);
+  if (!row) return notFound(res);
+  const rating = Math.max(1, Math.min(5, Number(req.body.rating) || 0));
+  const komentar = String(req.body.komentar || '').trim().slice(0, 1000);
+  const purchase = await one(`SELECT o.id FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.customer_id = ? AND o.status = 'selesai' AND oi.product_id = ? LIMIT 1`, [req.customer.id, row.id]);
+  if (!purchase) {
+    return res.redirect(`/toko/${row.slug}?err=` + encodeURIComponent('Ulasan hanya dapat diberikan setelah pesanan selesai.'));
+  }
+  await run(`INSERT INTO product_reviews (product_id, customer_id, order_id, rating, komentar)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (product_id, customer_id) DO UPDATE SET rating = EXCLUDED.rating, komentar = EXCLUDED.komentar, created_at = to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`, [row.id, req.customer.id, purchase.id, rating, komentar]);
+  res.redirect(`/toko/${row.slug}?ok=` + encodeURIComponent('Ulasan disimpan.'));
+});
+
+router.get('/pesanan/:kode/invoice.pdf', async (req, res, next) => {
+  const order = await shop.orderByCode(String(req.params.kode || '').toUpperCase());
+  if (!order) return notFound(res);
+  const items = await shop.orderItems(order.id);
+  const settings = await shop.settings();
+  const buf = invoicePdf(order, items, settings);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', 'attachment; filename="invoice-' + order.kode + '.pdf"');
+  res.send(buf);
 });
 
 module.exports = router;

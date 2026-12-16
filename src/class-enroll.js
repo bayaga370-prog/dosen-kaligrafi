@@ -1,17 +1,21 @@
-// Membuat atau menautkan akun siswa saat pembayaran kelas diverifikasi.
 const { hashPassword } = require('./password');
 const { todayWIB, addDays, randomPassword } = require('./helpers');
+const { encrypt } = require('./secure');
+const { one } = require('./db');
 
 const ENROLL_DAYS = Number(process.env.CLASS_DAYS || 60);
 
-function baseUsername(fullName) {
-  const base = String(fullName || '')
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 24);
-  return base.length >= 3 ? base : `siswa-${base || 'kelas'}`;
+function normalizeWa(value) {
+  return String(value || '').replace(/\D/g, '').replace(/^0/, '62');
+}
+
+function baseUsername(customer, order) {
+  if (customer && customer.username) {
+    return String(customer.username).toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 24) || 'siswa';
+  }
+  const digits = normalizeWa(order.whatsapp);
+  if (digits.length >= 6) return 's' + digits.slice(-8);
+  return 'siswa';
 }
 
 async function uniqueUsername(exec, base) {
@@ -19,20 +23,21 @@ async function uniqueUsername(exec, base) {
   let n = 1;
   while ((await exec('SELECT id FROM users WHERE username = ?', [name])).rows.length) {
     n += 1;
-    name = base.slice(0, 26) + '-' + n;
+    name = base.slice(0, 24) + '-' + n;
   }
   return name;
 }
 
-// exec adalah fungsi transaksi: exec(sql, params) => { rows, lastInsertRowid }.
 async function enrollStudentForOrder(exec, order, classId) {
-  const fullName = String(order.nama || '').trim().slice(0, 80);
+  const customer = order.customer_id ? await one('SELECT * FROM customers WHERE id = ?', [order.customer_id]) : null;
+  const fullName = String((customer && customer.full_name) || order.nama || '').trim().slice(0, 80) || 'Siswa';
+  const whatsapp = normalizeWa((customer && customer.whatsapp) || order.whatsapp);
 
-  // Tautkan ke akun siswa yang sudah ada dengan nama lengkap sama.
-  let user = (await exec(
-    "SELECT id, username FROM users WHERE role = 'student' AND LOWER(full_name) = LOWER(?) ORDER BY id LIMIT 1",
-    [fullName]
-  )).rows[0];
+  // Tautkan lewat WhatsApp (atau akun pembeli), bukan nama lengkap.
+  let user = null;
+  if (whatsapp) {
+    user = (await exec('SELECT id, username FROM users WHERE role = \'student\' AND whatsapp = ? ORDER BY id LIMIT 1', [whatsapp])).rows[0];
+  }
 
   let username;
   let password = null;
@@ -41,11 +46,11 @@ async function enrollStudentForOrder(exec, order, classId) {
   if (user) {
     username = user.username;
   } else {
-    username = await uniqueUsername(exec, baseUsername(fullName));
+    username = await uniqueUsername(exec, baseUsername(customer, order));
     password = randomPassword(8);
     const inserted = await exec(
-      "INSERT INTO users (username, password_hash, role, full_name, must_change_password) VALUES (?, ?, 'student', ?, 1)",
-      [username, hashPassword(password), fullName]
+      "INSERT INTO users (username, password_hash, role, full_name, whatsapp, must_change_password) VALUES (?, ?, 'student', ?, ?, 1)",
+      [username, hashPassword(password), fullName, whatsapp]
     );
     user = { id: Number(inserted.lastInsertRowid), username };
     created = true;
@@ -70,11 +75,11 @@ async function enrollStudentForOrder(exec, order, classId) {
   await exec('UPDATE orders SET student_id = ?, credential_username = ?, credential_password = ? WHERE id = ?', [
     user.id,
     username,
-    password,
+    encrypt(password),
     order.id,
   ]);
 
   return { userId: user.id, username, password, created, endDate };
 }
 
-module.exports = { enrollStudentForOrder, baseUsername };
+module.exports = { enrollStudentForOrder, baseUsername, normalizeWa };

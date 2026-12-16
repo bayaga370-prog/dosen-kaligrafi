@@ -94,6 +94,24 @@
   </div>
 </form>
 
+<form class="card card-pad form-stack" method="post" action="/toko-admin/tampilan/gambar" enctype="multipart/form-data">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="card-head compact">
+    <div><span class="eyebrow">Gambar</span><h2>Hero dan banner</h2></div>
+  </div>
+  <label class="field">
+    <span class="field-label">Gambar hero</span>
+    <input type="file" name="hero_image" accept="image/*">
+    <% if (settings.hero_image) { %><img loading="lazy" src="<%= settings.hero_image %>" alt="" style="max-width:240px;margin-top:.5rem" loading="lazy"><% } %>
+  </label>
+  <label class="field">
+    <span class="field-label">Gambar banner</span>
+    <input type="file" name="banner_image" accept="image/*">
+    <% if (settings.banner_image) { %><img loading="lazy" src="<%= settings.banner_image %>" alt="" style="max-width:240px;margin-top:.5rem" loading="lazy"><% } %>
+  </label>
+  <button class="btn btn-primary" type="submit">Unggah gambar</button>
+</form>
+
 <section class="card">
   <header class="card-head">
     <div><span class="eyebrow">Urutan foto</span><h2>Foto produk di toko</h2></div>
@@ -107,7 +125,7 @@
         <% products.forEach((item) => { %>
           <tr>
             <td><strong><%= item.nama %></strong></td>
-            <td><span class="table-thumb"><img src="<%= item.foto_url || '/static/img/atelier.jpg' %>" alt="" loading="lazy"></span></td>
+            <td><span class="table-thumb"><img loading="lazy" src="<%= item.foto_url || '/static/img/atelier.jpg' %>" alt="" loading="lazy"></span></td>
             <td><%= item.is_featured ? 'Ya' : '—' %></td>
             <td><%= item.is_recommended ? 'Ya' : '—' %></td>
             <td class="ta-right"><a class="btn btn-sm btn-ghost" href="/toko-admin/produk/<%= item.id %>">Atur foto</a></td>

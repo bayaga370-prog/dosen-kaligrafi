@@ -45,9 +45,25 @@
       </div>
     </div>
 
+    <% if (addresses && addresses.length) { %>
+      <label class="field">
+        <span class="field-label">Alamat tersimpan</span>
+        <select name="address_id">
+          <option value="">Pilih alamat (opsional)</option>
+          <% addresses.forEach((a) => { %>
+            <option value="<%= a.id %>"><%= a.label %> — <%= a.alamat %></option>
+          <% }) %>
+        </select>
+      </label>
+    <% } %>
     <label class="field" data-alamat>
       <span class="field-label">Alamat pengiriman</span>
       <textarea name="alamat" rows="3" maxlength="300" placeholder="Jalan, nomor rumah, kelurahan, kota, kode pos"><%= form.alamat || '' %></textarea>
+    </label>
+
+    <label class="field">
+      <span class="field-label">Kode kupon (opsional)</span>
+      <input type="text" name="coupon_code" maxlength="30" placeholder="DISKON10">
     </label>
 
     <label class="field">
@@ -72,6 +88,7 @@
     <div class="sum-row"><span>Subtotal</span><strong><%= rupiah(cart.subtotal) %></strong></div>
     <div class="sum-row"><span>Ongkir</span><span class="muted">Dihitung pengajar</span></div>
     <div class="sum-row sum-total"><span>Total sementara</span><strong><%= rupiah(cart.subtotal) %></strong></div>
+    <p class="muted small">Kupon diskon diterapkan setelah kode dimasukkan.</p>
     <div class="pay-note">
       <strong><%= settings.bank_name || 'Transfer bank' %></strong>
       <span><%= settings.bank_account || '' %> · <%= settings.bank_holder || '' %></span>
